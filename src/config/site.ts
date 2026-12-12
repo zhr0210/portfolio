@@ -4,17 +4,17 @@
  */
 export const siteConfig = {
   typography: {
-    aboutTitle: 'clamp(46px,5.45vw,100px)', // 关于我的主标题
-    aboutTitleMobile: '10.6vw',
-    aboutBody: 'clamp(12px,1.03vw,17px)', // 关于我的中文正文
-    aboutBodyMobile: 'clamp(12px,3.28vw,17px)',
+    aboutTitle: 'min(14.8vw,25vh)', // 关于我的主标题
+    aboutTitleMobile: '14.9vw',
+    aboutBody: 'clamp(14px,1.08vw,22px)', // 关于我的中文正文
+    aboutBodyMobile: 'clamp(14px,3.5vw,17px)',
     aboutLineHeight: 1.95,
-    methodTitle: 'clamp(46px,6.15vw,116px)',
-    methodTitleMobile: '10.6vw',
+    methodTitle: 'clamp(92px,10.7vw,250px)',
+    methodTitleMobile: '22vw',
     archiveTitle: 'clamp(46px,4.65vw,92px)',
     archiveTitleMobile: '9.9vw',
-    evidenceTitle: 'clamp(46px,5.5vw,102px)',
-    evidenceTitleMobile: '10.6vw',
+    evidenceTitle: '12.6vw',
+    evidenceTitleMobile: '12.6vw',
     detailTitleCompact: '23px',
     detailBodyCompact: '10px',
     detailBodyWeight: 400,
@@ -27,7 +27,7 @@ export const siteConfig = {
     detailLineHeight: 1.95,
   },
   layout: {
-    aboutScrollScreens: 12.8, // 关于我的滚动长度，单位为屏
+    layerTravel: 172, // 分层场景的总长度，单位为 svh
     detailRadius: '36px',
     detailGap: '24px',
     detailPadding: '20px',
@@ -95,7 +95,7 @@ export function applySiteConfig(): void {
     '--design-detail-body': t.detailBody,
     '--design-detail-body-mobile': t.detailBodyMobile,
     '--design-detail-line-height': t.detailLineHeight,
-    '--design-about-scroll': `${siteConfig.layout.aboutScrollScreens * 100}svh`,
+    '--garden-travel': siteConfig.layout.layerTravel + 'svh',
     '--design-detail-radius': siteConfig.layout.detailRadius,
   };
   for (const [name, value] of Object.entries(variables))

@@ -2,6 +2,15 @@ import React from 'react';
 function SpaceDock({ space }) {
   return (
     <div className={'space-dock-wrap'}>
+      <button
+        type="button"
+        className="dock-handle"
+        aria-label="展开关于我和作品切换"
+        tabIndex={-1}
+        onClick={() => document.getElementById('tab-about')?.focus({ preventScroll: true })}
+      >
+        <span />
+      </button>
       <div
         className={'space-dock'}
         role={'tablist'}
@@ -19,13 +28,14 @@ function SpaceDock({ space }) {
             role={'tab'}
             aria-controls={id + '-space'}
             aria-selected={space === id}
-            onClick={() =>
+            onClick={(event) => {
+              if (event.detail) event.currentTarget.blur();
               window.dispatchEvent(
                 new CustomEvent('space-switch', {
                   detail: id,
                 }),
-              )
-            }
+              );
+            }}
           >
             {label}
             <small>{en}</small>

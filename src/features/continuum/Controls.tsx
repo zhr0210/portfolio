@@ -5,16 +5,7 @@ export const num = (n: number) => String(n).padStart(2, '0');
 export const styleVars = (values: Record<string, string | number>) => values as CSSProperties;
 export const corridor = '/images/about-crops/corridor.webp';
 
-export function Corners() {
-  return (
-    <span className="registration" aria-hidden>
-      <i />
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
+export const still = (name: string) => '/images/studies/' + name + '.jpg';
 
 type ScrubProps = {
   label: string;

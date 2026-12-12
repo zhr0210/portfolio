@@ -1,13 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CLOCK,
   SCENES,
+  isScene,
   sceneAt,
-  chapterAt,
-  sceneFrame,
-  pageStyle,
+  chapterFor,
+  reveal,
+  smooth,
 } from '../src/features/continuum/timeline.ts';
+import { FPS, FRAMES, frameAt, timecode, shotAt } from '../src/features/continuum/edit.ts';
+import { fillMap, combine, original, matte, names } from '../src/features/continuum/composite.ts';
+import { lens, particle, pointScreen, gardenAspect } from '../src/features/continuum/cloudMath.ts';
 import {
   boundedPosition,
   distanceAt,
@@ -19,7 +22,8 @@ import {
 } from '../src/features/continuum/room.ts';
 import { aperture, settleTarget } from '../src/features/reel/transition.ts';
 
-test('Each anchor opens a stable frame, including the three experiments under AI', () => {
+test('Measured chapters follow document positions in either direction and after reflow', () => {
+  const positions = [0, 900, 1880, 3020, 5560, 7370, 8900, 9960, 16650];
   assert.deepEqual(SCENES, [
     'hero',
     'profile',
@@ -31,44 +35,126 @@ test('Each anchor opens a stable frame, including the three experiments under AI
     'evidence',
     'footer',
   ]);
-  for (const id of SCENES) {
-    assert.equal(sceneAt(CLOCK[id]), id);
-    assert.equal(sceneFrame(id, CLOCK[id]).opacity, 1);
-    assert.equal(sceneFrame(id, CLOCK[id]).shift, 0);
-    assert.equal(chapterAt(CLOCK[id]), ['layers', 'world'].includes(id) ? 'ai' : id);
-  }
-});
-test('Forward and reverse scrubbing keep one accessible section and no blank frames', () => {
-  for (const reduced of [false, true])
-    for (let i = 1000; i >= 0; i--) {
-      const p = i / 1000,
-        frames = SCENES.map((id) => sceneFrame(id, p, reduced));
-      assert.equal(frames.filter((f) => f.current).length, 1);
-      assert.ok(Math.abs(frames.reduce((sum, f) => sum + f.opacity, 0) - 1) < 1e-7);
-      assert.ok(frames.every((f) => f.local >= 0 && f.local <= 1));
-      if (reduced) assert.ok(frames.every((f) => f.shift === 0 && f.opacity === Number(f.current)));
-    }
-});
-test('Adjacent sheets meet at one visible edge throughout every page turn', () => {
-  function visibleBounds(shift) {
-    const { transform, clipPath } = pageStyle(shift);
-    if (transform === 'none') return [0, 100];
-    const y = parseFloat(transform.split(',')[1]);
-    const [, top, bottom] = clipPath.match(/^inset\(([^%]+)% 0 ([^%]+)% 0\)$/);
-    return [y + Number(top), y + 100 - Number(bottom)];
-  }
-  for (let i = 1; i < SCENES.length; i++) {
-    const previous = SCENES[i - 1];
-    const next = SCENES[i];
-    const seam = (CLOCK[previous] + CLOCK[next]) / 2;
-    for (let step = -34; step <= 34; step++) {
-      const p = seam + step / 1000;
-      const [, end] = visibleBounds(sceneFrame(previous, p).shift);
-      const [start] = visibleBounds(sceneFrame(next, p).shift);
-      assert.ok(Math.abs(end - start) < 1e-7, previous + ' → ' + next);
+  const anchors = SCENES.map((name, i) => ({ name, top: positions[i] }));
+  for (const height of [568, 844, 900, 1080]) {
+    for (const { name, top } of [...anchors, ...anchors.slice().reverse()]) {
+      assert.ok(isScene(name));
+      assert.equal(sceneAt(anchors, top, height), name);
+      assert.equal(chapterFor(name), ['layers', 'world'].includes(name) ? 'ai' : name);
     }
   }
+  assert.equal(sceneAt(anchors, 8600, 568), 'layers');
+  assert.equal(sceneAt(anchors, 8600, 900), 'world');
+  const changed = anchors.map((a) => (a.top > 3000 ? { ...a, top: a.top + 500 } : a));
+  assert.equal(sceneAt(changed, 8600, 900), 'layers');
+  for (const key of [undefined, null, 'works', '__proto__', '', 4])
+    assert.equal(isScene(key), false);
 });
+
+test('Section entry, full visibility and sticky travel use independent distances', () => {
+  assert.deepEqual(reveal(1200, 1700, 1000), { view: 0, enter: 0, travel: 0 });
+  assert.deepEqual(reveal(0, 1000, 1000), { view: 0.5, enter: 1, travel: 0 });
+  assert.equal(reveal(500, 1700, 1000).enter, 0.5);
+  assert.equal(reveal(-350, 1700, 1000).travel, 0.5);
+  assert.equal(reveal(-700, 1700, 1000).travel, 1);
+  assert.deepEqual(reveal(-900, 600, 1000), { view: 1, enter: 1, travel: 1 });
+  for (const value of [0, 0.2, 0.5, 0.8, 1])
+    assert.ok(Math.abs(smooth(0, 1, value) + smooth(0, 1, 1 - value) - 1) < 1e-6);
+});
+
+test('The six-second edit cuts on frame 72 and swapping shots keeps the same clock', () => {
+  assert.equal(FPS, 24);
+  assert.equal(FRAMES, 144);
+  assert.equal(frameAt(-1), 0);
+  assert.equal(timecode(frameAt(0)), '00:00:00');
+  assert.equal(timecode(frameAt(0.5)), '00:03:00');
+  assert.equal(timecode(frameAt(1)), '00:05:23');
+  for (let i = 0; i < FRAMES; i++) {
+    assert.equal(frameAt(i / (FRAMES - 1)), i);
+    assert.equal(shotAt(i, false), i < 72 ? 0 : 1);
+    assert.equal(shotAt(i, true), i < 72 ? 1 : 0);
+  }
+});
+
+test('Leaf texture and position shape the blend, keeping both endpoints exact and inputs intact', () => {
+  const a = new Uint8ClampedArray([1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255]);
+  const b = new Uint8ClampedArray([
+    240, 170, 38, 255, 228, 190, 65, 255, 170, 136, 88, 255, 232, 166, 88, 255,
+  ]);
+  const dark = fillMap(b, 4, new Uint8ClampedArray(16));
+  const light = fillMap(b, 4, new Uint8ClampedArray(16).fill(255));
+  assert.ok(dark.every((v, i) => v >= light[i] && light[i] >= 0 && v <= 1));
+  assert.ok(dark[0] < dark[2]);
+  const source = a.slice(),
+    study = b.slice();
+  assert.deepEqual(
+    combine(a, b, light, { mix: 0, lighting: { tone: 1, weight: 1, preserve: false } }),
+    source,
+  );
+  assert.deepEqual(combine(a, b, dark, original), study);
+  let previous = source;
+  for (let i = 0; i <= 100; i++) {
+    const image = combine(a, b, dark, { ...original, mix: i / 100 });
+    assert.ok(image.every((v, j) => v >= previous[j] && v <= b[j]));
+    previous = image;
+  }
+  assert.notDeepEqual(
+    combine(a, b, dark, { ...original, mix: 0.4 }),
+    combine(a, b, light, { ...original, mix: 0.4 }),
+  );
+  assert.deepEqual(a, source);
+  assert.deepEqual(b, study);
+});
+
+test('The five masks partition the frame including its light, canopy and reflected floor', () => {
+  const green = [19, 32, 16],
+    orange = [235, 130, 34];
+  assert.equal(matte(0.01, 0.5, ...green), 0);
+  assert.equal(matte(0.51, 0.95, ...orange), 1);
+  assert.equal(matte(0.51, 0.54, ...orange), 2);
+  assert.equal(matte(0.55, 0.04, ...green), 3);
+  assert.equal(matte(0.99, 0.5, ...green), 4);
+  const counts = Array(names.length).fill(0);
+  for (let i = 0; i < 120; i++)
+    for (let j = 0; j < 86; j++) {
+      const layer = matte(i / 119, j / 85, ...(i % 2 ? green : orange));
+      assert.ok(Number.isInteger(layer) && layer >= 0 && layer < names.length);
+      counts[layer]++;
+    }
+  assert.ok(counts.every((n) => n > 0));
+  assert.equal(
+    counts.reduce((a, b) => a + b),
+    120 * 86,
+  );
+});
+
+test('Point cloud retains perspective at the source view and moves with the camera', () => {
+  const front = lens({ yaw: 0, pitch: 0, walk: 0 }, 2);
+  const left = lens({ yaw: -0.4, pitch: 0, walk: 0 }, 2);
+  const right = lens({ yaw: 0.4, pitch: 0, walk: 0 }, 2);
+  const near = lens({ yaw: 0, pitch: 0, walk: 0.7 }, 2);
+  const center = particle(room.x, room.y, 0);
+  const show = (view, pt) => pointScreen(view, pt.x, pt.y, pt.z);
+  assert.equal(show(front, center).x, 0);
+  assert.equal(show(left, center).x, -show(right, center).x);
+  assert.ok(show(left, center).x < 0);
+  for (const [u, v] of [
+    [0, 0.4],
+    [0.7, 0.5],
+    [0.8, 0.8],
+    [1, 0.2],
+  ]) {
+    const pt = particle(u, v, 0),
+      screen = show(front, pt);
+    assert.ok(Math.abs((screen.x * screen.d) / pt.z / front.x / gardenAspect + room.x - u) < 1e-7);
+    assert.ok(Math.abs(show(near, pt).x) > Math.abs(screen.x));
+    for (const ratio of [0.6, 1.4, 3.15]) {
+      const p = show(lens({ yaw: 1.1, pitch: -0.1, walk: 0.92 }, ratio), pt);
+      assert.ok(Object.values(p).every(Number.isFinite));
+    }
+  }
+});
+
 test('The film aperture starts over the live gallery and expands without reversing', () => {
   assert.deepEqual(aperture(-0.5), aperture(0));
   assert.deepEqual(aperture(1.01), { alpha: 1, field: 0, scale: 0.86, top: 0, side: 0, zoom: 1 });

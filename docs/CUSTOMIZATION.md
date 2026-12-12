@@ -6,13 +6,13 @@
 
 | 想调整什么 | 参数 | 写法 |
 | --- | --- | --- |
-| 关于我的标题大小 | `typography.aboutTitle` / `aboutTitleMobile` | `'clamp(46px,5.45vw,100px)'` / `'10.6vw'` |
+| 关于我的标题大小 | `typography.aboutTitle` / `aboutTitleMobile` | `'min(14.8vw,25vh)'` / `'14.9vw'` |
 | 创作过程、实践、作品证据标题 | `methodTitle` / `archiveTitle` / `evidenceTitle` 与对应 `Mobile` 字段 | 带单位的长度 |
 | 关于我的正文 | `aboutBody` / `aboutBodyMobile` / `aboutLineHeight` | 字号带单位，行高如 `1.95` |
 | 作品详情标题和正文 | `detailTitle` / `detailBody` 与对应 `Mobile`、`Compact` 字段 | Compact 对应窄屏竖向详情 |
 | 详情正文字重、字间距、颜色 | `detailBodyWeight` / `detailBodyTracking` / `detailBodyColor` | `400` / `'.025em'` / `'#f1eeebd6'` |
 | 详情圆角、间隔、内边距 | `layout.detailRadius` / `detailGap` / `detailPadding` | 如 `'36px'`；桌面主体布局 |
-| 关于我的滚动长度 | `layout.aboutScrollScreens` | `12.8` 表示约 12.8 屏 |
+| 图层拆解段落长度 | `layout.layerTravel` | 默认 `172`，单位为 svh。小高度横屏和低动效使用静态排版 |
 | 开场、页面切换、全景出现、详情退出速度 | `motion` 中的字段 | 毫秒，数值越大越慢 |
 | 全景到影像的滚动距离 | `motion.filmTravel` | 默认 `62`，单位为 dvh |
 | 影像转场跟随速度 | `motion.filmDamping` | 默认 `95` 毫秒，数值越小跟随越快 |
@@ -30,9 +30,12 @@
 
 ## 章节与实验
 
-`src/features/continuum/timeline.ts` 中的 `CLOCK` 定义每一章阅读位置，单位是整段可滚动距离的比例。菜单与章节过渡共用这些位置。`ai`、`layers`、`world` 共用「人工智能」菜单入口。
+首页按各节实际内容排版。`src/features/continuum/timeline.ts` 的 `SCENES` 按页面顺序列出锚点。`documentFlow.ts` 在布局变化时重测 `#scene-章节名`，为菜单定位并更新局部动效。新增段落可用 `data-flow` 取得滚动进度，`data-paper` 让导航在浅色背景上保持对比度。只有图层拆解段使用局部吸附。三个实验共用「人工智能」菜单入口。
 
-`room.ts` 保存走廊消失点、远平面距离和调色算法。更换照片时同时校对 `Graph.tsx` 的结构参考线和 `roomRenderer.ts` 的着色器与软件投影。单图世界仅在视点或尺寸改变时绘制。
+- `Overture.tsx` 包含光隙和合作邀约。`EditBench.tsx` 用两张静帧组成六秒试映，`edit.ts` 控制帧率和切点。两幅动态海报在 `TypePress.tsx` 和 `imprints.ts`，离屏或打开弹窗时停绘。
+- `public/images/studies/` 是为页面制作的 AI 视觉习作，独立于七件商业作品。`GardenImage.tsx` 读取酒店走廊、`membrane.jpg` 和 `grove.jpg`。`Mixer.tsx` 改变合成参数。更换素材时校对 `composite.ts` 的生长权重、地面边界、树冠和尽头位置。
+- `room.ts` 保存透视消失点和调色算法。`cloudMath.ts` 与 `pointRoom.ts` 分别负责相机数学及 WebGL 2 和 Canvas 绘制。修改投影时同步核对着色器和软件路径。点云使用估算深度，没有模型补全或远端生成。
+- `Editions.tsx` 中的 `sequence` 排列七件长图，首件使用三联画，其余可切换四张切片。作品详情沿用 `WorkPreview`，关闭时焦点回到触发按钮。
 
 影像在 `src/features/reel/video-reel.config.js` 配置。替换 DEMO 时同步更新海报、演示标记和素材记录。独立验证见[影像实验说明](../experiments/ai-video/README.md)。
 

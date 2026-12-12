@@ -1,6 +1,6 @@
 # Kilian Zhou · Continuum 5.1
 
-主站使用 React 19、Vite 与 TypeScript。开场字形、人物首页、双空间导航、全景投影和玻璃详情沿用 Continuum 设计。向下滚动可体验取景、构图、排版习作、AI 实验、七件作品与合作邀约。
+主站使用 React 19、Vite 与 TypeScript。开场字形、人物首页、双空间导航、全景投影和玻璃详情沿用 Continuum 设计。向下滚动进入一篇可操作的视觉长页，串联光隙摄影习作、剪辑台、动态海报、AI 图像实验、七件作品与合作邀约。
 
 项目已统一到 `G:\zuopingji\Portfolio\`：这里就是 Git 仓库和 npm 工作目录，不再进入 `Editorial Vanguard/code/`。主站、独立实验、历史参考、创作工程和验收资料的归属及备份恢复见 [目录说明](docs/PROJECT_STRUCTURE.md)。
 
@@ -28,7 +28,9 @@ Windows 与 macOS 使用相同的 npm 命令，主站不再依赖 Python 构建�
 ## 浏览路径
 
 - 首页向下滚动，或用 MENU 选择章节。可用 `#profile`、`#method`、`#archive`、`#ai`、`#layers`、`#world`、`#evidence`、`#footer` 打开对应章节。
-- 人工智能一章用同一张原始走廊照片串联节点调光、五层拆解和单图空间。图像处理、透视投影与点云在浏览器本地运行，无远端模型或上传请求。
+- 「创作过程」可调换两张 AI 习作的顺序、试映六秒剪辑或拖时间线逐帧查看。「实践档案」可拖动两张动态海报，分别暂停或展开设计注释。
+- 「人工智能」用酒店走廊实景和预生成的叶片、植物长廊做同一组实验。密度和光线会同时改变合成画面、五张透明图层与透视点云。浏览器本地处理，无上传或在线推理。
+- 「作品证据」可以直接打开长图，关闭后回到原位置。向下滚动遇到控件时，底部空间切换会暂时缩成短柄，点击短柄可展开。
 - 切换到「作品」或进入 `#works`。桌面拖动探索全景，手机横拖或长按后平移。左下角切换到「折页」，两种视图共用分类。点击画面查看完整长图，四段进度条能跳到相应切片。左右键切换作品，Esc 关闭。
 - 在全景向下滚动、按 PageDown 或点击「滚动影像 β」进入播放器。首帧向上滚动、下拉或点击左上角返回原位。影像菜单可以选片，六段 DEMO 均由封面制作。
 
@@ -63,7 +65,7 @@ TypeScript 严格检查新增入口、调参文件和全景生命周期。继承
 
 `experiments/ai-video/` 保留独立入口、工具与素材记录。播放器位于 `src/features/reel/`，必需的媒体位于 `public/reel/`。主站和实验分别构建。主站在全景下滚时按需加载播放器，静态部署需包含 `dist/reel/`。
 
-视频实验运行 `npm run dev:video`（4184）；独立构建为 `npm run build:video`，输出 `dist-experiments/`。Three.js 用于实验中的相机／Pocket 滚动动画和 AI 生成画面，主站没有引入它。原 Blender 文件不作为网页资源或 Git 素材上传。
+视频实验运行 `npm run dev:video`（4184）；独立构建为 `npm run build:video`，输出 `dist-experiments/`。Three.js 用于相机与 Pocket 的滚动动画，主站在进入滚动影像时按需加载。原 Blender 文件不作为网页资源或 Git 素材上传。
 
 `experiments/cinematic-portfolio/` 是 AFTERIMAGE「余像」独立设计预览，保留原 Hero 与全景，重设五个叙事章节和附属界面。运行 `npm run dev:design`（4190），整站入口 `/`，单章入口 `/chapters.html?chapter=profile`。独立构建 `npm run build:design` 输出 `dist-design-preview/`，不并入主站 `dist/`，详见实验目录 README。
 

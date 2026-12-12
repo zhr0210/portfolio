@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import { siteConfig } from '../config/site';
 import React from 'react';
-import { CLOCK, chapterAt, CHAPTERS as CONTINUUM_CHAPTERS } from '../features/continuum/timeline';
+import { isScene, CHAPTERS as CONTINUUM_CHAPTERS } from '../features/continuum/timeline';
 const CHAPTERS = CONTINUUM_CHAPTERS.map(([id, label, en], at) => ({
   id,
   label,
@@ -107,8 +107,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
       orb.style.setProperty('--orb-strength', '.66');
     }
     function updateAbout() {
-      const p = window.__CONTINUUM__?.getState().progress || 0;
-      const id = chapterAt(p);
+      const id = window.__CONTINUUM__?.getState().chapter || 'hero';
       announce(id);
       body.dataset.atHero = String(id === 'hero');
     }
@@ -121,12 +120,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
         });
         return;
       }
-      const el = id === 'hero' ? about : document.getElementById('scene-' + id);
-      if (el)
-        scrollTo({
-          top: id === 'hero' ? 0 : scrollY + el.getBoundingClientRect().top,
-          behavior: instant || options.current.reduced ? 'instant' : 'smooth',
-        });
+      window.__CONTINUUM__?.go(id, instant);
     }
     function finishSwitch(t) {
       t.tween?.kill();
@@ -277,7 +271,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
         if (d.reset) window.dispatchEvent(new Event('works-reset-view'));
         switchTo('works', 'works', !!d.instant);
       } else if (id === 'about') switchTo('about');
-      else if (Object.hasOwn(CLOCK, id)) {
+      else if (isScene(id)) {
         if (space === 'about') targetScroll(id, !!d.instant);
         else switchTo('about', id, !!d.instant);
       }
@@ -397,7 +391,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
       initialized = true;
       request();
       const anchor = initialHash.slice(1);
-      if (anchor === 'works' || Object.hasOwn(CLOCK, anchor))
+      if (anchor === 'works' || isScene(anchor))
         navigate({ detail: { id: anchor, instant: true } });
     });
     listen(window, 'hashchange', () => {

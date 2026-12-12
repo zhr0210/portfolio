@@ -1,5 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { useReaderOrigin } from '../features/detail/useReaderOrigin';
 import { useGallery } from '../hooks/useGallery';
 import { projects, frames, categories } from '../data/projects.js';
 import { useScrollLock } from '../lib/ui.js';
@@ -33,7 +34,6 @@ function ViewIcon({ list = false }) {
 }
 function Panorama({ active, reduced, onView }) {
   const canvas = React.useRef(null);
-  const opener = React.useRef(null);
   const [folioId, setFolioId] = React.useState(5);
   const [paused, setPaused] = React.useState(false);
   const [view, setView] = React.useState('sphere'),
@@ -42,6 +42,7 @@ function Panorama({ active, reduced, onView }) {
   const [selection, setSelection] = React.useState(null),
     [ready, setReady] = React.useState(false),
     [fallback, setFallback] = React.useState(false);
+  const opener = useReaderOrigin(!!selection);
   useScrollLock(filterOpen);
   const sphere = view === 'sphere' && !fallback;
   const { track, phase, go } = useFilmScroll(active && sphere, !!selection || filterOpen, reduced);
@@ -49,23 +50,16 @@ function Panorama({ active, reduced, onView }) {
   const close = React.useCallback(() => {
     setSelection(null);
     setPaused(false);
-    const target = opener.current;
-    opener.current = null;
-    if (target)
-      requestAnimationFrame(() => {
-        if (!document.body.dataset.overlayOpen && target.isConnected)
-          target.focus({ preventScroll: true });
-      });
   }, []);
-  const open = React.useCallback((hit) => {
-    if (!opener.current) {
-      const target = document.activeElement;
-      opener.current = target?.closest('.folio') ? target : canvas.current;
-    }
-    setSelection(hit);
-    setFilterOpen(false);
-    setFolioId(hit.project.id);
-  }, []);
+  const open = React.useCallback(
+    (hit, trigger) => {
+      opener.current ??= trigger || canvas.current;
+      setSelection(hit);
+      setFilterOpen(false);
+      setFolioId(hit.project.id);
+    },
+    [opener],
+  );
   const frameIds = React.useMemo(
     () =>
       frames

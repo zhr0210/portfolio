@@ -9,7 +9,7 @@ type Props = {
   works: GalleryHit['project'][];
   selected: number;
   select: (id: number) => void;
-  open: (hit: GalleryHit) => void;
+  open: (hit: GalleryHit, trigger: HTMLButtonElement) => void;
   reduced: boolean;
 };
 const number = (n: number) => String(n).padStart(2, '0');
@@ -58,7 +58,7 @@ export function Folio({ works, selected, select, open, reduced }: Props) {
                 if (e.pointerType === 'mouse') select(p.id);
               }}
               onFocus={() => select(p.id)}
-              onClick={() => open({ project: p, frame: startFrame(p) })}
+              onClick={(e) => open({ project: p, frame: startFrame(p) }, e.currentTarget)}
             >
               <span className="micro">{number(p.id)}</span>
               <b>{p.title}</b>
@@ -101,7 +101,10 @@ export function Folio({ works, selected, select, open, reduced }: Props) {
             const panel = e.detail
               ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-leaf]')
               : null;
-            open({ project, frame: pages[Number(panel?.dataset.leaf || 0)] || pages[0] });
+            open(
+              { project, frame: pages[Number(panel?.dataset.leaf || 0)] || pages[0] },
+              e.currentTarget,
+            );
           }}
           onPointerMove={turn}
           onPointerLeave={(e) => e.currentTarget.style.removeProperty('--turn')}
@@ -125,7 +128,7 @@ export function Folio({ works, selected, select, open, reduced }: Props) {
           <span className="micro">
             Fig. {number(project.id)} &nbsp; / &nbsp; {project.en}
           </span>
-          <button onClick={() => open({ project, frame: pages[0] })}>
+          <button onClick={(e) => open({ project, frame: pages[0] }, e.currentTarget)}>
             阅读长图 <Icon name="diagonal" size={18} />
           </button>
         </div>
