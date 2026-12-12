@@ -1,0 +1,606 @@
+.reader[open] {
+  --art-width: min(48vw, 720px);
+  display: grid;
+  grid-template-columns: 1fr var(--art-width) minmax(124px, 15vw);
+  background: radial-gradient(ellipse at 56% 52%, #242823, #0e1010 73%);
+  overflow: hidden;
+}
+.reader-copy {
+  padding: calc(var(--mast-h) / 2 - 20px) var(--gutter) 6dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  min-height: 0;
+  overflow: auto;
+  gap: 24px;
+}
+.back-read,
+.practice button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.reader-notes .micro,
+.practice .micro {
+  color: var(--accent);
+}
+.reader-notes h1 {
+  font-size: clamp(35px, 3.8vw, 80px);
+  line-height: 1.16;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  margin: 32px 0 8px;
+  text-wrap: balance;
+}
+.reader-notes h2 {
+  font: italic 400 clamp(18px, 1.55vw, 36px)/1.12 var(--serif);
+  text-transform: lowercase;
+}
+.reader-notes h2::first-letter {
+  text-transform: uppercase;
+}
+.reader-notes p {
+  max-width: 25em;
+  font-size: clamp(14px, 1.1vw, 21px);
+  line-height: 1.9;
+  color: #ebe9e3cc;
+  margin: 30px 0;
+}
+.reader-notes small {
+  color: #b3b5ae;
+  font-size: 12px;
+}
+.reader-pane {
+  width: 100%;
+  height: 100dvh;
+  position: relative;
+  box-shadow: 0 0 65px #0005;
+  overflow: hidden;
+}
+.art-scroll,
+.reader-dissolve {
+  position: absolute;
+  inset: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.art-scroll img,
+.reader-dissolve img {
+  width: 100%;
+  display: block;
+  max-height: none;
+  height: auto;
+}
+.reader-dissolve {
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.read-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--paper);
+  box-shadow: 0 0 4px #000a;
+}
+.read-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4dvh;
+}
+.read-control > button {
+  padding: 12px 0;
+  min-width: 74px;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.read-control > button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+.parts {
+  display: flex;
+  gap: 14px;
+  flex-direction: column;
+}
+.parts button {
+  display: block;
+  width: clamp(42px, min(6vw, 9dvh), 100px);
+  opacity: 0.54;
+  transition: opacity 0.3s;
+}
+.parts img {
+  width: 100%;
+  aspect-ratio: 0.8;
+  object-fit: cover;
+}
+.parts button:is([aria-current='true'], :hover) {
+  opacity: 1;
+}
+.parts button[aria-current='true'] {
+  outline: 1px solid var(--accent);
+  outline-offset: 4px;
+}
+[data-variant='A'] .reader {
+  background: #deddd5;
+  color: var(--ink);
+  --line: #0a0b0c44;
+}
+[data-variant='A'] .reader-notes :is(.micro, small, p) {
+  color: #444944;
+}
+[data-variant='A'] .reader .steps button,
+[data-variant='A'] .parts button[aria-current='true'] {
+  border-color: #0a0b0c88;
+  outline-color: var(--ink);
+}
+[data-variant='A'] .reader .steps button:hover,
+[data-variant='A'] .read-control > button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--ink);
+}
+[data-variant='B'] .reader {
+  background: #080808;
+}
+[data-variant='B'] .reader-notes h1 {
+  font:
+    500 clamp(36px, 4vw, 74px)/1.2 'Songti SC',
+    serif;
+}
+[data-variant='C'] .reader-notes h2 {
+  font: 400 12px/1.4 monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.practice {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 9vw;
+  padding: calc(var(--mast-h) + 24px) 9vw 7dvh;
+}
+.practice h1 {
+  font: 500 clamp(56px, 6.8vw, 122px)/1.1 var(--sans);
+  letter-spacing: -0.055em;
+  margin: 3dvh 0;
+}
+.practice p:not(.micro),
+.practice label {
+  font-size: clamp(14px, 1.1vw, 19px);
+  line-height: 1.9;
+  color: #cccfc8;
+  max-width: 27em;
+}
+.practice aside {
+  animation: rise 0.56s var(--ease);
+}
+.practice aside img {
+  width: 100%;
+  height: 45dvh;
+  object-fit: cover;
+  margin-bottom: 24px;
+}
+.practice aside button {
+  margin-top: 15px;
+}
+.skills {
+  margin: 4dvh 0 3dvh;
+  border-top: 1px solid var(--line);
+}
+.skills button {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  height: 6dvh;
+  display: grid;
+  grid-template-columns: 10% 1fr 26px;
+  text-align: left;
+  color: #a8aca4;
+  font-size: clamp(16px, 1.3vw, 26px);
+}
+.skills button[aria-pressed='true'] {
+  color: var(--paper);
+}
+.skills button[aria-pressed='false'] svg {
+  opacity: 0;
+}
+.practice-invite {
+  color: var(--paper);
+  border-bottom: 1px solid;
+}
+.practice textarea {
+  display: block;
+  width: 100%;
+  padding: 15px;
+  background: #171a19;
+  color: var(--paper);
+  border: 1px solid var(--line);
+  margin: 15px 0;
+}
+.practice form button {
+  display: inline-flex;
+  margin: 16px 8px 0 0;
+  padding: 5px 18px;
+  border: 1px solid var(--line);
+}
+.practice form button[type='submit'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (max-width: 767px) {
+  .reader[open] {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+  .reader-copy {
+    flex-direction: row;
+    gap: 8px;
+    padding: 0 var(--gutter);
+    height: 66px;
+    align-items: center;
+    overflow: visible;
+  }
+  .reader-copy .steps {
+    gap: 1px;
+  }
+  .reader-copy .steps button {
+    border: 0;
+    width: 36px;
+    height: 44px;
+  }
+  .reader-notes h1 {
+    font-size: clamp(16px, 4.6vw, 24px);
+    line-height: 1.25;
+    margin: 0;
+  }
+  .reader-notes :is(.micro, h2, p, small) {
+    display: none;
+  }
+  [data-variant='B'] .reader-notes h1 {
+    font-size: clamp(17px, 5vw, 25px);
+  }
+  .back-read {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .reader-pane {
+    height: 100%;
+    min-height: 0;
+    box-shadow: none;
+  }
+  .read-control {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 12px var(--gutter) max(14px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .read-control .micro {
+    width: 38px;
+  }
+  .parts {
+    flex-direction: row;
+    gap: 9px;
+  }
+  .parts button {
+    width: clamp(31px, 9vw, 46px);
+  }
+  .parts button[aria-current='true'] {
+    outline-offset: 2px;
+  }
+  .read-control > button {
+    font-size: 12px;
+    border: 0;
+    min-width: 53px;
+  }
+  .practice {
+    display: block;
+    padding: calc(var(--mast-h) + 30px) var(--gutter) 50px;
+    mask-image: linear-gradient(transparent, #000 var(--mast-h));
+  }
+  .practice aside {
+    margin-top: 38px;
+  }
+  .practice aside img {
+    height: 30dvh;
+  }
+}
+.practice p,
+.reader-notes p {
+  text-wrap: pretty;
+}
+.practice > div > p:not(.micro) {
+  text-wrap: balance;
+  max-width: 24em;
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .reader[open] {
+    grid-template-columns: 1fr 54vw 100px;
+    grid-template-rows: 1fr;
+  }
+  .reader-copy {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    align-items: start;
+    gap: 1em;
+    overflow-y: auto;
+    padding: 12px 3vw;
+  }
+  .reader-copy .reader-notes h1 {
+    font-size: 24px;
+    margin: 0 0 8px;
+  }
+  .reader-notes p {
+    font-size: 12px;
+    margin: 10px 0;
+  }
+  .reader-notes :is(.micro, small) {
+    display: none;
+  }
+  .reader-copy .steps button {
+    width: 38px;
+  }
+  .read-control {
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    gap: 12px;
+  }
+  .read-control .micro {
+    width: auto;
+  }
+  .parts {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .parts button {
+    width: min(36px, 11dvh);
+  }
+}
+
+/* In the long take the photo remains on screen. The orbit ends with a fan of four jumps. */
+.notes-toggle,
+.reader-still,
+.position svg {
+  display: none;
+}
+@media (min-width: 768px) and (min-height: 601px) {
+  [data-variant='B'] .reader[open] {
+    display: grid;
+    grid-template-columns: 1fr var(--art-width);
+    grid-template-rows: 1fr auto;
+    padding-right: 8vw;
+    isolation: isolate;
+  }
+  .reader-still {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    filter: grayscale(0.62) brightness(0.32);
+  }
+  .reader-still::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, #0506078c, transparent), linear-gradient(0deg, #080a0be0, transparent);
+  }
+  [data-variant='B'] .reader-pane {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  [data-variant='B'] .reader-copy {
+    padding-bottom: 3dvh;
+  }
+  [data-variant='B'] .read-control {
+    grid-column: 1;
+    flex-direction: row;
+    gap: 12px;
+    padding: 3dvh 0 5dvh;
+    margin-inline: var(--gutter);
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+  }
+  [data-variant='B'] .parts {
+    flex-direction: row;
+    gap: 8px;
+  }
+  [data-variant='B'] .parts button {
+    width: clamp(28px, 3.7vw, 76px);
+  }
+  [data-variant='B'] .read-control > button {
+    border: none;
+    min-width: 54px;
+  }
+  [data-variant='C'] .reader[open] {
+    grid-template-columns: 7vw var(--art-width) 1fr;
+    grid-template-rows: 1fr auto;
+    background: radial-gradient(ellipse at 35% 50%, #3d463e, #171b18 46%, #0a0b0c 80%);
+  }
+  [data-variant='C'] .reader-pane {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  [data-variant='C'] .reader-copy {
+    grid-area: 1 / 3;
+    padding-bottom: 3dvh;
+  }
+  [data-variant='C'] .read-control {
+    grid-area: 2 / 3;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4dvh var(--gutter) 8dvh;
+  }
+  [data-variant='C'] .position {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+  }
+  [data-variant='C'] .position svg {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  [data-variant='C'] .parts {
+    flex-direction: row;
+    gap: 0;
+  }
+  [data-variant='C'] .parts button {
+    width: clamp(34px, 4.7vw, 90px);
+    rotate: -15deg;
+    transition:
+      translate 0.5s var(--ease),
+      rotate 0.5s var(--ease),
+      opacity 0.25s;
+    box-shadow: 0 8px 24px #0009;
+  }
+  [data-variant='C'] .parts button:nth-child(2) {
+    rotate: -6deg;
+    translate: -8% -10%;
+  }
+  [data-variant='C'] .parts button:nth-child(3) {
+    rotate: 6deg;
+    translate: -16% -10%;
+  }
+  [data-variant='C'] .parts button:nth-child(4) {
+    rotate: 15deg;
+    translate: -24% 0;
+  }
+  [data-variant='C'] .parts button:is(:hover, [aria-current='true']) {
+    translate: 0 -26%;
+    rotate: 0deg;
+    z-index: 1;
+    outline: none;
+  }
+  [data-variant='C'] .read-control > button {
+    min-width: 57px;
+  }
+  [data-variant='C'] .practice {
+    background: radial-gradient(ellipse at 26% 47%, #252d27, #0a0b0c 67%);
+  }
+  [data-variant='C'] .practice aside {
+    grid-row: 1;
+    position: relative;
+  }
+  [data-variant='C'] .practice aside img {
+    rotate: -6deg;
+    scale: 0.9;
+    box-shadow: 0 14px 70px #0009;
+  }
+  [data-variant='C'] .practice aside::after {
+    content: '';
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    height: 26dvh;
+    top: 9dvh;
+    rotate: -16deg;
+    border-radius: 50%;
+    border: 1px solid #ebe9e355;
+    z-index: -1;
+  }
+  [data-variant='B'] .practice {
+    background: #0a0b0c;
+    isolation: isolate;
+    grid-template-columns: 1fr 1fr;
+    gap: 12vw;
+    padding-inline: var(--gutter);
+  }
+  [data-variant='B'] .practice h1 {
+    font-family: 'Songti SC', serif;
+  }
+  [data-variant='B'] .practice aside {
+    align-self: end;
+    justify-self: end;
+    animation: none;
+  }
+  [data-variant='B'] .practice aside img {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    filter: brightness(0.52) saturate(0.64);
+    mask-image: linear-gradient(80deg, #0002 0%, #0005 32%, #000 77%);
+    animation: shutter 0.65s var(--ease);
+  }
+  [data-variant='B'] .practice aside p {
+    color: #fff;
+    text-shadow: 0 2px 8px #000;
+  }
+}
+@media (max-width: 767px) and (orientation: portrait), (max-width: 767px) and (min-height: 601px) {
+  .reader-copy {
+    z-index: 3;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .reader-notes h1 {
+    display: none;
+  }
+  .notes-toggle {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: clamp(15px, 4.5vw, 24px);
+    font-weight: 500;
+    min-height: 44px;
+  }
+  .notes-toggle span {
+    font-size: 1.12em;
+    font-weight: 300;
+  }
+  .reader-notes[data-expanded='true'] p {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    max-width: none;
+    margin: 0;
+    background: #161917;
+    color: var(--paper);
+    padding: 18px var(--gutter) 26px;
+    box-shadow: 0 18px 24px #0002;
+    font-size: 14px;
+    animation: rise 0.4s var(--ease);
+  }
+  [data-variant='A'] .reader-notes[data-expanded='true'] p {
+    background: #deddd5;
+    color: var(--ink);
+  }
+  [data-variant='C'] .read-control .parts button:nth-child(1) {
+    rotate: -9deg;
+  }
+  [data-variant='C'] .read-control .parts button:nth-child(4) {
+    rotate: 9deg;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  [data-variant='B'] .read-control,
+  [data-variant='C'] .read-control {
+    gap: 7px;
+  }
+  [data-variant='B'] .read-control .micro {
+    display: none;
+  }
+  [data-variant='C'] .position {
+    width: 42px;
+    height: 42px;
+  }
+}
