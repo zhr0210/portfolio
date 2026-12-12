@@ -46,30 +46,32 @@ function App() {
         aria-hidden={space !== 'about'}
       >
         <div id={'about-hero-run'} className={'about-hero-run'}>
-          <div id={'global-canvas'} className={'global-canvas about-hero-stage'}>
-            <div id={'world-typography'} className={'world-typography'} aria-hidden>
-              <div className={'world-line world-line-top'}>
-                <span>
-                  {'EDITORIAL VANGUARD · VISUAL DESIGN · EDITORIAL VANGUARD · VISUAL DESIGN · '}
-                </span>
+          <div className="camera-gate">
+            <div id={'global-canvas'} className={'global-canvas about-hero-stage'}>
+              <div id={'world-typography'} className={'world-typography'} aria-hidden>
+                <div className={'world-line world-line-top'}>
+                  <span>
+                    {'EDITORIAL VANGUARD · VISUAL DESIGN · EDITORIAL VANGUARD · VISUAL DESIGN · '}
+                  </span>
+                </div>
+                <div className={'world-line world-line-bottom'}>
+                  <span>{'DIGITAL ARCHIVE · PHOTOGRAPHY · DIGITAL ARCHIVE · PHOTOGRAPHY · '}</span>
+                </div>
               </div>
-              <div className={'world-line world-line-bottom'}>
-                <span>{'DIGITAL ARCHIVE · PHOTOGRAPHY · DIGITAL ARCHIVE · PHOTOGRAPHY · '}</span>
-              </div>
+              <div id={'hero-light-orb'} aria-hidden />
+              <Hero />
             </div>
-            <div id={'hero-light-orb'} aria-hidden />
-            <Hero />
-          </div>
-          <div id={'editorial-flow'} className={'about-flow'}>
-            <Continuum
-              space={space}
-              reduced={reduced}
-              onResume={() => setDialog('resume')}
-              onContact={(seed) => {
-                setContactSeed(seed || {});
-                setDialog('contact');
-              }}
-            />
+            <div id={'editorial-flow'} className={'about-flow'}>
+              <Continuum
+                space={space}
+                reduced={reduced}
+                onResume={() => setDialog('resume')}
+                onContact={(seed) => {
+                  setContactSeed(seed || {});
+                  setDialog('contact');
+                }}
+              />
+            </div>
           </div>
         </div>
       </main>

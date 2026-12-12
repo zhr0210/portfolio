@@ -1,3 +1,4 @@
+import { room } from './room';
 import { fit } from './surface';
 import { gardenAspect, lens, particle, pivot, pointScreen, type Eye, type Lens } from './cloudMath';
 import { clamp } from './timeline';
@@ -74,13 +75,15 @@ function gpu(gl: WebGL2RenderingContext, cloud: Cloud): Renderer | null {
  layout(location=1) in vec4 pigment;
  uniform vec4 spin;
  uniform vec4 optics;
+ uniform float opening;
  out vec4 color;
  void main(){
    vec3 p=P-vec3(0.,0.,${pivot.toFixed(2)});
    float t=spin.x*p.z-spin.y*p.x;
    float d=t*spin.z+spin.w*p.y+${pivot.toFixed(2)}+optics.z;
    vec2 projected=vec2(spin.x*p.x+spin.y*p.z,p.y*spin.z-spin.w*t-.13)*optics.xy;
-   gl_Position=vec4(projected,d*.8-.34,d);
+   vec2 photo=vec2(${(2 * room.x - 1).toFixed(5)},${(1 - 2 * room.y).toFixed(5)})+2.*P.xy/vec2(P.z*${gardenAspect.toFixed(8)},P.z);
+   gl_Position=vec4(mix(photo*d,projected,opening),d*.8-.34,d);
    gl_PointSize=clamp(optics.w*pigment.a*2.46/max(.3,d),1.,7.);
    color=vec4(pigment.rgb,.92*smoothstep(.25,1.1,d));
  }`;
@@ -123,7 +126,8 @@ function gpu(gl: WebGL2RenderingContext, cloud: Cloud): Renderer | null {
   gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
   const spin = gl.getUniformLocation(program, 'spin'),
-    optics = gl.getUniformLocation(program, 'optics');
+    optics = gl.getUniformLocation(program, 'optics'),
+    opening = gl.getUniformLocation(program, 'opening');
   gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.enable(gl.DEPTH_TEST);
@@ -135,6 +139,7 @@ function gpu(gl: WebGL2RenderingContext, cloud: Cloud): Renderer | null {
       gl.viewport(0, 0, w, h);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform1f(opening, v.depth);
       gl.uniform4f(spin, v.h, v.s, v.a, v.b);
       gl.uniform4f(optics, v.x, v.f, v.z, Math.max(1.48, w / 638));
       gl.drawArrays(gl.POINTS, 0, cloud.count);
@@ -224,8 +229,17 @@ export function pointRoom(mount: HTMLDivElement, source: HTMLCanvasElement) {
   return {
     count: primary ? cloud.count : software.count,
     update(eye: Eye) {
+      if (
+        last &&
+        eye.yaw === last.yaw &&
+        eye.walk === last.walk &&
+        eye.pitch === last.pitch &&
+        eye.depth === last.depth
+      )
+        return;
       last = eye;
-      request();
+      cancelAnimationFrame(raf);
+      draw();
     },
     destroy() {
       cancelAnimationFrame(raf);

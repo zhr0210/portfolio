@@ -6,13 +6,13 @@
 
 | 想调整什么 | 参数 | 写法 |
 | --- | --- | --- |
-| 关于我的标题大小 | `typography.aboutTitle` / `aboutTitleMobile` | `'min(14.8vw,25vh)'` / `'14.9vw'` |
-| 创作过程、实践、作品证据标题 | `methodTitle` / `archiveTitle` / `evidenceTitle` 与对应 `Mobile` 字段 | 带单位的长度 |
-| 关于我的正文 | `aboutBody` / `aboutBodyMobile` / `aboutLineHeight` | 字号带单位，行高如 `1.95` |
+| 胶片背景字 | `typography.shotTitle` / `shotTitleMobile` | `'min(18.2vw, 29svh)'` / `'21vw'` |
+| 镜头说明 | `typography.shotText` / `shotTextMobile` | CSS 长度，手机可用 `'clamp(13px, 3.6vw, 17px)'` |
 | 作品详情标题和正文 | `detailTitle` / `detailBody` 与对应 `Mobile`、`Compact` 字段 | Compact 对应窄屏竖向详情 |
 | 详情正文字重、字间距、颜色 | `detailBodyWeight` / `detailBodyTracking` / `detailBodyColor` | `400` / `'.025em'` / `'#f1eeebd6'` |
 | 详情圆角、间隔、内边距 | `layout.detailRadius` / `detailGap` / `detailPadding` | 如 `'36px'`；桌面主体布局 |
-| 图层拆解段落长度 | `layout.layerTravel` | 默认 `172`，单位为 svh。小高度横屏和低动效使用静态排版 |
+| 首页相邻镜头距离 | `layout.shotDistance` | 默认 `134`，单位为 svh |
+| 首页镜头跟随速度 | `motion.cameraDamping` | 默认 `106` 毫秒，数值越小越快 |
 | 开场、页面切换、全景出现、详情退出速度 | `motion` 中的字段 | 毫秒，数值越大越慢 |
 | 全景到影像的滚动距离 | `motion.filmTravel` | 默认 `62`，单位为 dvh |
 | 影像转场跟随速度 | `motion.filmDamping` | 默认 `95` 毫秒，数值越小跟随越快 |
@@ -30,18 +30,20 @@
 
 ## 章节与实验
 
-首页按各节实际内容排版。`src/features/continuum/timeline.ts` 的 `SCENES` 按页面顺序列出锚点。`documentFlow.ts` 在布局变化时重测 `#scene-章节名`，为菜单定位并更新局部动效。新增段落可用 `data-flow` 取得滚动进度，`data-paper` 让导航在浅色背景上保持对比度。只有图层拆解段使用局部吸附。三个实验共用「人工智能」菜单入口。
+首页保留原生滚动。主视觉位于一个随视口停留的取景框内，滚动位置决定每帧的镜头、背景光、文字和互动范围。右侧进度尺支持拖动、方向键、PageUp、PageDown、Home 和 End。启用减少动态效果后，跟随阻尼和自动旋转停用，仍可手动操作。
 
-- `Overture.tsx` 包含光隙和合作邀约。`EditBench.tsx` 用两张静帧组成六秒试映，`edit.ts` 控制帧率和切点。两幅动态海报在 `TypePress.tsx` 和 `imprints.ts`，离屏或打开弹窗时停绘。
-- `public/images/studies/` 是为页面制作的 AI 视觉习作，独立于七件商业作品。`GardenImage.tsx` 读取酒店走廊、`membrane.jpg` 和 `grove.jpg`。`Mixer.tsx` 改变合成参数。更换素材时校对 `composite.ts` 的生长权重、地面边界、树冠和尽头位置。
-- `room.ts` 保存透视消失点和调色算法。`cloudMath.ts` 与 `pointRoom.ts` 分别负责相机数学及 WebGL 2 和 Canvas 绘制。修改投影时同步核对着色器和软件路径。点云使用估算深度，没有模型补全或远端生成。
-- `Editions.tsx` 中的 `sequence` 排列七件长图，首件使用三联画，其余可切换四张切片。作品详情沿用 `WorkPreview`，关闭时焦点回到触发按钮。
+- `src/features/continuum/timeline.ts` 的 `STOPS` 给出每个镜头的位置，`PRINT_STEP` 控制作品间距。菜单、地址锚点与进度尺都用这组数据。修改镜头顺序时同时校对前后镜头的变形区间。
+- `camera.ts` 统一调度帧。用 `useFrame` 读取镜头位置、指针和时间，需要继续动画时返回 `true`。静态画面在状态变化后调用 `rail.request()`。页面隐藏、离开首页或打开弹窗时暂停。每组操作用 `data-control` 指定响应的镜头，说明文字通过 `data-caption` 控制显隐。
+- `FilmObject.tsx` 管理取景、六秒剪辑和字带的操作。`ribbon.ts` 计算胶片及字带共用的曲面，`emulsion.ts` 负责光圈、银色反光和字印。`filmStock.ts` 包含 WebGL 2 和 Canvas 两种绘制路径。
+- `public/images/studies/` 存放 AI 视觉习作，与七件商业作品分开。`GardenImage.tsx` 读取走廊实景、叶片和植物长廊。`Mixer.tsx` 调整图像比例和光线。`composite.ts` 负责生长权重与五层像素分区，更换素材时须重新校对消失点、地面和树冠。
+- `optical.ts` 给出节点端点、图层位置与镜头路径。`cloudMath.ts` 和 `pointRoom.ts` 用透视关系估算深度。平面到空间的投影需同步更新软件绘制和着色器。所有合成和投影在浏览器本地完成，不上传图像，也不调用生成模型。
+- `Editions.tsx` 中的 `sequence` 安排作品顺序。每件作品用四张切片，`contactSheet.ts` 将它们从画廊展开为结尾的光圈。新增作品时核对切片数和 `PRINT_END`。作品详情沿用 `WorkPreview`，关闭后焦点回到触发按钮。
 
 影像在 `src/features/reel/video-reel.config.js` 配置。替换 DEMO 时同步更新海报、演示标记和素材记录。独立验证见[影像实验说明](../experiments/ai-video/README.md)。
 
 ## 添加作品与联系方式
 
-作品在 `src/data/projects.js`：`title` 为中文标题，`en` 为英文标题，`decision` 是作品证据章节的设计取舍，`description` 为详情介绍，`image` 为完整作品，`cover` 为预览图。素材放入 `public/images/`，路径从 `/images/` 开始。`frames` 是全景使用的预览片段，ID 从 0 连续排列，当前图集最多容纳 32 个片段。
+作品在 `src/data/projects.js`：`title` 为中文标题，`en` 为英文标题，`decision` 是精选作品下的设计取舍，`description` 为详情介绍，`image` 为完整作品，`cover` 为预览图。素材放入 `public/images/`，路径从 `/images/` 开始。`frames` 是全景使用的预览片段，ID 从 0 连续排列，当前图集最多容纳 32 个片段。
 
 联系方式和简历在 `src/data/profile.js`。填写真实的邮箱和简历地址；联系表单生成邀约文字或邮件草稿，不自动发送。
 

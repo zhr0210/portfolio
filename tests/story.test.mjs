@@ -5,7 +5,15 @@ import {
   isScene,
   sceneAt,
   chapterFor,
-  reveal,
+  END,
+  STOPS,
+  GATE,
+  PRINT_END,
+  PRINT_STEP,
+  sectionWeight,
+  approach,
+  follow,
+  galleryFrame,
   smooth,
 } from '../src/features/continuum/timeline.ts';
 import { FPS, FRAMES, frameAt, timecode, shotAt } from '../src/features/continuum/edit.ts';
@@ -22,8 +30,32 @@ import {
 } from '../src/features/continuum/room.ts';
 import { aperture, settleTarget } from '../src/features/reel/transition.ts';
 
-test('Measured chapters follow document positions in either direction and after reflow', () => {
-  const positions = [0, 900, 1880, 3020, 5560, 7370, 8900, 9960, 16650];
+import {
+  SEGMENTS,
+  FOCAL,
+  geometry,
+  shape,
+  projectEdge,
+  createMesh,
+} from '../src/features/continuum/ribbon.ts';
+import { exhibition, leaf } from '../src/features/continuum/contactSheet.ts';
+import {
+  labLayout,
+  carriedImage,
+  planePose,
+  openingAt,
+  orbitAt,
+} from '../src/features/continuum/optical.ts';
+const views = [
+  { w: 320, h: 568 },
+  { w: 390, h: 844 },
+  { w: 844, h: 390 },
+  { w: 1024, h: 768 },
+  { w: 1440, h: 900 },
+  { w: 2560, h: 1080 },
+];
+
+test('Camera markers have one interactive scene, even on the reverse trip through all seven works', () => {
   assert.deepEqual(SCENES, [
     'hero',
     'profile',
@@ -35,31 +67,150 @@ test('Measured chapters follow document positions in either direction and after 
     'evidence',
     'footer',
   ]);
-  const anchors = SCENES.map((name, i) => ({ name, top: positions[i] }));
-  for (const height of [568, 844, 900, 1080]) {
-    for (const { name, top } of [...anchors, ...anchors.slice().reverse()]) {
-      assert.ok(isScene(name));
-      assert.equal(sceneAt(anchors, top, height), name);
-      assert.equal(chapterFor(name), ['layers', 'world'].includes(name) ? 'ai' : name);
-    }
-  }
-  assert.equal(sceneAt(anchors, 8600, 568), 'layers');
-  assert.equal(sceneAt(anchors, 8600, 900), 'world');
-  const changed = anchors.map((a) => (a.top > 3000 ? { ...a, top: a.top + 500 } : a));
-  assert.equal(sceneAt(changed, 8600, 900), 'layers');
   for (const key of [undefined, null, 'works', '__proto__', '', 4])
     assert.equal(isScene(key), false);
+  for (const key of [...SCENES, ...SCENES.toReversed()]) {
+    assert.ok(isScene(key));
+    assert.equal(sceneAt(STOPS[key]), key);
+    assert.equal(chapterFor(key), ['layers', 'world'].includes(key) ? 'ai' : key);
+    assert.equal(sectionWeight(STOPS[key], key), 1);
+  }
+  for (let j = 0; j < 7; j++) {
+    const t = GATE + j * PRINT_STEP;
+    assert.equal(sceneAt(t), 'evidence');
+    assert.ok(Math.abs(galleryFrame(t, 7) - j) < 1e-6);
+  }
+  assert.equal(sceneAt(PRINT_END + 0.4), 'evidence');
+  assert.equal(sceneAt(END - 0.4), 'footer');
+  for (let tick = 0; tick <= END * 100; tick++) {
+    const p = tick / 100;
+    const visible = SCENES.filter((k) => k !== 'hero' && sectionWeight(p, k) > 0.015);
+    assert.ok(visible.length <= 1, 'colliding captions at ' + p);
+    for (const name of visible) assert.equal(sceneAt(p), name);
+  }
 });
-
-test('Section entry, full visibility and sticky travel use independent distances', () => {
-  assert.deepEqual(reveal(1200, 1700, 1000), { view: 0, enter: 0, travel: 0 });
-  assert.deepEqual(reveal(0, 1000, 1000), { view: 0.5, enter: 1, travel: 0 });
-  assert.equal(reveal(500, 1700, 1000).enter, 0.5);
-  assert.equal(reveal(-350, 1700, 1000).travel, 0.5);
-  assert.equal(reveal(-700, 1700, 1000).travel, 1);
-  assert.deepEqual(reveal(-900, 600, 1000), { view: 1, enter: 1, travel: 1 });
-  for (const value of [0, 0.2, 0.5, 0.8, 1])
-    assert.ok(Math.abs(smooth(0, 1, value) + smooth(0, 1, 1 - value) - 1) < 1e-6);
+test('Inertial travel is bounded, reversible and independent of refresh rate', () => {
+  for (const fps of [30, 60, 90, 120]) {
+    let v = 0;
+    for (let i = 0; i < fps; i++) v = approach(v, 1, 1000 / fps, 200);
+    assert.ok(Math.abs(v - (1 - Math.exp(-5))) < 1e-7);
+    let p = 0;
+    for (const target of [END, 0, 4.355, 4.1, 2.8, 5.33, 0]) {
+      for (let t = 0; t < fps * 4 && p !== target; t++) {
+        const next = follow(p, target, 1000 / fps, 106);
+        assert.ok(Math.abs(target - next) < Math.abs(target - p));
+        assert.ok(next >= Math.min(p, target) && next <= Math.max(p, target));
+        assert.ok(Math.abs(p - next) < 0.5);
+        p = next;
+      }
+      assert.equal(p, target);
+    }
+  }
+  assert.equal(approach(0, 3, 16, 0), 3);
+  for (const v of [0, 0.15, 0.5, 0.9, 1])
+    assert.ok(Math.abs(smooth(0, 1, v) + smooth(0, 1, 1 - v) - 1) < 1e-6);
+});
+test('The seven-frame strip closes into two printable loops without folding through the camera', () => {
+  const data = geometry(),
+    mesh = createMesh(10);
+  assert.equal(mesh.indices.length, SEGMENTS * 10 * 6);
+  assert.ok(mesh.indices.every((k) => k < mesh.vertices.length / 8));
+  for (const { w, h } of views) {
+    for (const style of [0, 0.4, 1]) {
+      for (const p of [0.1, 1, 1.65, 2, 2.256, 2.81, 3, 3.31, 3.781, 3.982]) {
+        shape(data, {
+          p,
+          aspect: w / h,
+          time: 1.3,
+          mx: -0.42,
+          my: 0.3,
+          position: 0.5,
+          turn: 1.34,
+          style,
+          focus: 0,
+          still: false,
+        });
+        for (let i = 0; i < data.length; i += 5) {
+          assert.ok(data[i + 2] < FOCAL);
+          assert.ok(projectEdge(data, i, w, h).every(Number.isFinite));
+        }
+        if (p === 3) {
+          for (const k of [0, 1, 2, 5, 6, 7])
+            assert.ok(Math.abs(data[k] - data[k + SEGMENTS * 10]) < 1e-5);
+          mesh.write(data);
+          assert.ok(mesh.vertices.every(Number.isFinite));
+          for (let v = 5; v < mesh.vertices.length; v += 8)
+            assert.ok(Math.hypot(...mesh.vertices.subarray(v, v + 3)) > 1e-10);
+        }
+      }
+    }
+  }
+});
+test('A dragged output returns to the optical centre, separates along five planes and reunites', () => {
+  for (const v of views) {
+    const offset = { x: 0.04, y: -0.019 };
+    const { gate, input, screen, small } = labLayout(v);
+    for (const box of [gate, ...input, screen]) {
+      assert.ok(box.x - box.width * 0.5 > 0 && box.x + box.width * 0.5 < v.w);
+      assert.ok(box.y - box.height * 0.5 > 0 && box.y + box.height * 0.5 < v.h);
+    }
+    const result = carriedImage(v, 4, offset);
+    assert.equal(result.x, screen.x + offset.x * v.w);
+    assert.equal(result.y, screen.y + offset.y * v.h);
+    assert.equal(carriedImage(v, 5, offset).x, v.w * 0.5);
+    for (let i = 0; i < 5; i++) {
+      const start = planePose(v, i, openingAt(4)),
+        end = planePose(v, i, openingAt(5.6));
+      assert.deepEqual(start, end);
+      assert.equal(start.scale, 1);
+      const middle = planePose(v, i, openingAt(5));
+      assert.ok(middle.scale < 1);
+      if (i > 0) assert.ok(middle[small ? 'y' : 'x'] > planePose(v, i - 1, 1)[small ? 'y' : 'x']);
+    }
+  }
+});
+test('The first point frame is registered to the output texture, independently of the camera angle', () => {
+  for (const [u, v] of [
+    [0, 1],
+    [0.247, 0.384],
+    [0.5, 0.66],
+    [0.7, 0.28],
+    [1, 0],
+  ]) {
+    const p = particle(u, v, 0.032);
+    const eye = lens({ ...orbitAt(5.48), pitch: 0.03, yaw: 0.52 }, gardenAspect);
+    const sample = pointScreen(eye, p.x, p.y, p.z);
+    assert.ok(Math.abs(sample.x - (u * 2 - 1)) < 1e-6);
+    assert.ok(Math.abs(sample.y - (1 - v * 2)) < 1e-6);
+  }
+  assert.equal(orbitAt(6).depth, 1);
+  assert.equal(orbitAt(GATE).exit, 1);
+});
+test('A focused print stays in colour, and each of the 28 prints reaches the closing aperture', () => {
+  for (const size of views) {
+    const pose = (p) => exhibition({ ...size, p, time: 2, x: 0, y: 0, still: false }, 7);
+    for (let i = 0; i < 7; i++) {
+      const v = pose(GATE + i * PRINT_STEP);
+      const main = leaf(v, i, 0);
+      assert.ok(Math.abs(main.x - size.w / 2) < 1e-6);
+      assert.ok(main.gray < 1e-6);
+      assert.equal(main.opacity, 1);
+      for (let j = 1; j < 4; j++) assert.equal(leaf(v, i, j).gray, 1);
+    }
+    const iris = pose(END),
+      places = new Set();
+    for (let i = 0; i < 28; i++) {
+      const at = (p) => leaf(p, Math.floor(i / 4), i % 4);
+      const part = at(iris);
+      assert.ok(part.opacity > 0.65);
+      assert.equal(part.gray, 1);
+      assert.ok(Math.hypot(part.x - size.w * 0.5, part.y - iris.mid) > 0.4 * iris.radius);
+      places.add([part.x, part.y].join(','));
+      for (let j = 0; j < 80; j++)
+        assert.ok(Object.values(at(pose(6 + j * 0.06))).every(Number.isFinite));
+    }
+    assert.equal(places.size, 28);
+  }
 });
 
 test('The six-second edit cuts on frame 72 and swapping shots keeps the same clock', () => {

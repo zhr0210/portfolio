@@ -1,19 +1,27 @@
 /* The first view retains the original portrait, lettering and navigation. */
 :root {
-  --ct-paper: #ebe9e3;
-  --ct-ink: #0a0b0c;
-  --ct-accent: #c5cbbb;
+  --ct-paper: #f2f2f2;
+  --ct-ink: #090909;
+  --ct-accent: #c4c4c4;
 }
 body,
 .portfolio-app.dual-edition {
   background: var(--ct-ink);
 }
 .dual-edition .about-hero-run {
-  height: auto;
+  height: calc(100dvh + var(--take-length, 10.5) * var(--take-gap));
 }
-.dual-edition .global-canvas.about-hero-stage {
+.camera-gate {
   position: sticky;
   top: 0;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #080808;
+}
+.dual-edition .global-canvas.about-hero-stage {
+  position: absolute;
+  inset: 0;
   height: 100dvh;
   z-index: 0;
   background: transparent;
@@ -28,9 +36,11 @@ body,
   opacity: 1;
 }
 .dual-edition .about-flow {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 2;
-  background: var(--ct-ink);
+  pointer-events: none;
+  background: transparent;
 }
 body[data-space='about'] .dual-edition .flow-edge-diffusion {
   display: none;
@@ -106,64 +116,5 @@ body[data-space='works'] .flow-edge-diffusion {
   }
   .space-dock button {
     font-size: 11px;
-  }
-}
-/* The fixed controls keep their positions as the stock beneath them changes. */
-body[data-space='about'][data-paper-nav] .dual-edition .site-nav::before {
-  opacity: 0;
-}
-body[data-space='about'][data-paper-nav] .dual-edition .site-nav :is(.nav-chapter, .menu-trigger) {
-  color: #121715;
-  text-shadow: none;
-}
-body[data-space='about'][data-paper-nav] .dual-edition .nav-chapter small {
-  color: #3b443b;
-  border-color: #151e1740;
-}
-body[data-space='about'][data-paper-nav] .dual-edition .menu-trigger i {
-  background: #2d372b;
-}
-body[data-space='about'][data-paper-dock] .space-dock {
-  box-shadow: 0 9px 20px #1f21182b;
-  background: #40473cce;
-}
-/* Keep the original switch accessible without masking a scrubber on the long page. */
-.dock-handle {
-  display: none;
-}
-body[data-space='about'] .space-dock-wrap {
-  transition:
-    opacity 0.25s,
-    visibility 0.25s,
-    transform 0.3s cubic-bezier(0.23, 0.75, 0.22, 1);
-}
-body[data-space='about'][data-clear-dock] .space-dock-wrap:not(:has(.space-dock:focus-within)) {
-  transform: translateY(calc(100% + max(24px, env(safe-area-inset-bottom))));
-}
-body[data-space='about'][data-clear-dock]
-  .space-dock-wrap:not(:has(.space-dock:focus-within))
-  .dock-handle {
-  display: grid;
-  position: absolute;
-  bottom: calc(100% + max(1px, env(safe-area-inset-bottom) - 16px));
-  left: 50%;
-  translate: -50% 0;
-  width: 84px;
-  height: 30px;
-  place-items: center;
-}
-.dock-handle span {
-  width: 43px;
-  height: 4px;
-  border-radius: 4px;
-  background: #c3c7bf;
-  box-shadow: 0 1px 4px #0c130e7a;
-}
-body[data-paper-dock] .dock-handle span {
-  background: #545a50;
-}
-@media (prefers-reduced-motion: reduce) {
-  body[data-space='about'] .space-dock-wrap {
-    transition: none;
   }
 }

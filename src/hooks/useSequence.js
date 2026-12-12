@@ -155,7 +155,8 @@ function useSequence({ reduced, onChapter, onSpace }) {
         request();
         return;
       }
-      saved[space === 'about' ? 'about' : view] = scrollY;
+      if (space === 'about') saved.about = window.__CONTINUUM__?.getState().progress ?? 0;
+      else saved[view] = scrollY;
       transition = {
         from: space,
         to: dest,
@@ -182,9 +183,14 @@ function useSequence({ reduced, onChapter, onSpace }) {
       updateAccess();
       options.current.onSpace(space);
       setHash('#' + space);
-      const y = space === 'about' ? saved.about : view === 'list' ? saved.list : 0;
+      const restoreScroll = () =>
+        space === 'about'
+          ? saved.about * Math.max(0, about.offsetHeight - innerHeight)
+          : view === 'list'
+            ? saved.list
+            : 0;
       scrollTo({
-        top: y,
+        top: restoreScroll(),
         behavior: 'instant',
       });
       window.dispatchEvent(
@@ -195,7 +201,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
       requestAnimationFrame(() => {
         window.dispatchEvent(new Event('resize'));
         scrollTo({
-          top: y,
+          top: restoreScroll(),
           behavior: 'instant',
         });
         request();

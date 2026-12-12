@@ -27,13 +27,13 @@ function Words({ front = false }) {
       {!front && (
         <div className={'hero-bio'}>
           <p className={'hero-role'}>
-            {'平面设计师&摄影摄像师&剪辑师'}
+            {'平面设计 · 摄影摄像 · 剪辑'}
             <span>{'GRAPHIC DESIGNER, PHOTOGRAPHER & VIDEOGRAPHER, AND EDITOR'}</span>
           </p>
           <p className={'hero-description'}>
-            {'通过巨石般的字体设计与严谨的档案式精确性，定义视觉语言。'}
+            {'我用取景决定看什么，用剪辑决定看多久。'}
             <br className={'desktop-only'} />
-            {'从一帧影像出发，探索设计、摄影与智能创作的边界。'}
+            {'向下滚动，沿着一张照片走进我的工作。'}
           </p>
         </div>
       )}

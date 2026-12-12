@@ -1,361 +1,351 @@
-import { useState, useEffect, useRef, type RefObject, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { asset } from '../../lib/assets.js';
-import { navigateScene } from '../../lib/ui.js';
 import Icon from '../../components/Icon.jsx';
-import { Scrubber, still, num, styleVars } from './Controls';
-import { useProximity } from './surface';
-import { clamp, smooth } from './timeline';
-import { names, original, toPlates } from './composite';
-import { useGardenImage, type Plate } from './GardenImage';
-import { Mixer } from './Mixer';
-import type { pointRoom } from './pointRoom';
+import { useFrame, type Transport } from './camera';
+import { approach, clamp, mix, shot, smooth, STOPS } from './timeline';
+import { labLayout, openingAt, orbitAt, carriedImage, planePose } from './optical';
+import { useGardenImage } from './GardenImage';
+import { pointRoom } from './pointRoom';
+import { gardenAspect } from './cloudMath';
+import { original, names, toPlates } from './composite';
+import { Mixer, origin, place } from './Mixer';
+import { Scrubber, num, still, corridor } from './Controls';
 import './garden.css';
 
-function useScrollSample(
-  node: RefObject<HTMLElement | null>,
-  initial: number,
-  reduced: boolean,
-  channel: 'view' | 'travel',
-) {
-  const [current, set] = useState(initial);
-  useEffect(() => {
-    const element = node.current!;
-    const update = (event: Event) => {
-      const sample = (event as CustomEvent).detail;
-      if (
-        channel === 'travel' &&
-        element.offsetHeight <= element.firstElementChild!.clientHeight + 4
-      ) {
-        set(0.6);
-        return;
-      }
-      const value = Math.round(clamp(sample[channel]) * 1000) / 1000;
-      set(value);
-    };
-    if (!reduced) element.addEventListener('scroll-sample', update);
-    window.dispatchEvent(new Event('continuum-refresh'));
-    return () => element.removeEventListener('scroll-sample', update);
-  }, [node, reduced, channel]);
-  return reduced ? initial : current;
-}
-function Leaf({ image, number }: { image: ImageData; number: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current!;
-    canvas.width = image.width;
-    canvas.height = image.height;
-    canvas.getContext('2d')?.putImageData(image, 0, 0);
-  }, [image]);
-  return <canvas aria-label={names[number]} ref={ref} />;
-}
-function Dissection({ plate, reduced }: { plate: Plate | null; reduced: boolean }) {
-  const section = useRef<HTMLElement>(null);
-  const [near, prepare] = useState(false);
-  const [images, expose] = useState<ImageData[]>([]);
-  const [manual, change] = useState<number | null>(null);
-  const [chosen, isolate] = useState<number | null>(null);
-  useProximity(section, prepare, '380px');
-  const scroll = useScrollSample(section, 0.62, reduced, 'travel');
-  const spread = manual ?? smooth(0.025, 0.61, scroll);
-  useEffect(() => {
-    if (!near || !plate) {
-      expose([]);
-      return;
-    }
-    expose(toPlates(plate.source, plate.mask));
-  }, [plate, near]);
-  const expand = (n: number) => {
-    change(n);
-    isolate(null);
-  };
-  return (
-    <section
-      className="dissection"
-      data-paper
-      data-landing=".65"
-      ref={section}
-      id="scene-layers"
-      data-flow
-      data-sample
-      aria-label="图层拆解"
-    >
-      <div className="dissection-sticky">
-        <div className="dissection-head">
-          <span className="j-meta sheet-label">02 &nbsp; / &nbsp; Exploded view</span>
-          <h3>
-            光落在<span>哪一层？</span>
-          </h3>
-          <p>
-            拆开枝叶，地上的反光还在。
-            <br />
-            我沿着光找回前景和背景之间的关系。
-          </p>
-        </div>
-        <Scrubber
-          className="sliced-image"
-          value={spread}
-          label="拖动拆分或收拢五层画面"
-          onChange={expand}
-          relative
-          style={styleVars({ '--opening': spread })}
-        >
-          <div className="plate-rays" aria-hidden />
-          {images.length ? (
-            images.map((image, i) => (
-              <div
-                key={i}
-                className="leaf-stage"
-                data-dimmed={chosen !== null && chosen !== i}
-                data-emphasis={chosen === i}
-                style={styleVars({ '--number': i - 2, '--priority': [4, 2, 1, 5, 3][i] })}
-              >
-                <div className="leaf-plate">
-                  <Leaf image={image} number={i} />
-                  <div className="leaf-frame">
-                    <span>0{i + 1}</span>
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <img src={asset(still('grove'))} alt="植物长廊" loading="lazy" />
-          )}
-        </Scrubber>
-        <div className="dissection-bottom">
-          <div className="solo-layers" role="group" aria-label="单独查看一个图层">
-            {names.map((name, i) => (
-              <button
-                key={name}
-                aria-pressed={chosen === i}
-                onClick={() => {
-                  change(1);
-                  isolate(chosen === i ? null : i);
-                }}
-              >
-                <small>{num(i + 1)}</small>
-                {name}
-              </button>
-            ))}
-          </div>
-          <div className="dissection-slider">
-            <button onClick={() => expand(spread > 0.4 ? 0 : 1)}>
-              <Icon name={spread > 0.4 ? 'reset' : 'plus'} size={15} />
-              {spread > 0.4 ? '收拢' : '展开'}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={Math.round(spread * 100)}
-              onChange={(e) => expand(Number(e.target.value) / 100)}
-              aria-label="图层间距"
-            />
-            <output>{Math.round(spread * 100)}%</output>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
+type Props = { rail: Transport };
+const stages = ['ai', 'layers', 'world'] as const;
+const studies = ['节点合成', '图层拆解', '单图空间'];
 
-function World({ plate, reduced }: { plate: Plate | null; reduced: boolean }) {
-  const section = useRef<HTMLElement>(null);
-  const mount = useRef<HTMLDivElement>(null);
-  const engine = useRef<ReturnType<typeof pointRoom> | null>(null);
-  const [near, prepare] = useState(false);
-  const [offset, look] = useState<number | null>(null);
-  const [push, move] = useState<number | null>(null);
-  const [amount, count] = useState(0);
-  const [failed, error] = useState(false);
-  const [photo, show] = useState(false);
-  const stillImage = useRef<HTMLCanvasElement>(null);
-  useProximity(section, prepare, '210px');
-  const view = useScrollSample(section, 0.5, reduced, 'view');
-  const angle = offset ?? 0.31 + 0.31 * smooth(0.24, 0.84, view);
-  const walk = push ?? 0.03 + 0.46 * smooth(0.3, 0.86, view);
-  const camera = { yaw: (angle - 0.5) * 2.4, walk, pitch: -0.04 - (0.4 - walk) * 0.1 };
-  const latest = useRef(camera);
-  latest.current = camera;
+export function ArtificialGarden({ rail }: Props) {
+  const [recipe, update] = useState(original),
+    [offset, shift] = useState(origin);
+  const [compare, show] = useState(false),
+    [ready, enable] = useState(false);
+  const [pieces, separate] = useState(false),
+    [deep, enter] = useState(false);
+  const [selected, select] = useState(-1),
+    [width, spread] = useState(1);
+  const [turn, rotate] = useState(0.5),
+    [zoom, push] = useState(0.32),
+    [flat, flatten] = useState(false);
+  const { plate, failed } = useGardenImage(ready, recipe);
+  const box = useRef<HTMLDivElement>(null),
+    background = useRef<HTMLDivElement>(null);
+  const carried = useRef<HTMLDivElement>(null),
+    photo = useRef<HTMLDivElement>(null);
+  const layers = useRef<(HTMLDivElement | null)[]>([]);
+  const field = useRef<HTMLDivElement>(null),
+    cloud = useRef<ReturnType<typeof pointRoom> | null>(null);
+  const lettering = useRef<(HTMLDivElement | null)[]>([]);
+  const nav = useRef<HTMLDivElement>(null);
+  const values = useRef({
+    distance: 1,
+    yaw: 0.5,
+    dolly: 0.32,
+    revert: 0,
+    input: 0,
+    focus: [0, 0, 0, 0, 0],
+  });
+  const openPlate = useRef(false);
+  useLayoutEffect(() => {
+    if (plate) photo.current!.replaceChildren(plate.source);
+    rail.request();
+  }, [plate, rail]);
   useEffect(() => {
-    if (!plate || !near) return;
-    let cancelled = false;
-    const c = stillImage.current!;
-    c.width = plate.source.width;
-    c.height = plate.source.height;
-    c.getContext('2d')?.drawImage(plate.source, 0, 0);
-    import('./pointRoom')
-      .then(({ pointRoom }) => {
-        if (cancelled || !mount.current) return;
-        const renderer = pointRoom(mount.current, plate.source);
-        engine.current = renderer;
-        renderer.update(latest.current);
-        count(renderer.count);
-        error(false);
-      })
-      .catch(() => {
-        if (!cancelled) error(true);
-      });
+    if (!plate || !pieces) return;
+    const sheets = toPlates(plate.source, plate.mask);
+    sheets.forEach((data, i) => {
+      const canvas = layers.current[i]!.querySelector('canvas')!;
+      canvas.width = data.width;
+      canvas.height = data.height;
+      canvas.getContext('2d')!.putImageData(data, 0, 0);
+    });
+    openPlate.current = true;
+    rail.request();
     return () => {
-      cancelled = true;
-      engine.current?.destroy();
-      engine.current = null;
+      openPlate.current = false;
     };
-  }, [plate, near]);
-  useEffect(() => engine.current?.update(latest.current), [walk, angle]);
-  return (
-    <section
-      id="scene-world"
-      className="cloud-field"
-      ref={section}
-      data-flow
-      data-sample
-      aria-label="单图世界"
-    >
-      <div className="cloud-heading">
-        <div>
-          <div className="sheet-label j-meta">03 &nbsp; / &nbsp; Point cloud</div>
-          <h3>
-            一张图的<span>背面。</span>
-          </h3>
-        </div>
-        <p>
-          视点一挪，原本挡住的地方就会露出空隙。
-          <br />
-          我把这些空隙留下，标出照片没有告诉我的部分。
-        </p>
-      </div>
-      <div className="cloud-viewport">
-        <Scrubber
-          className="cloud-space"
-          relative
-          value={angle}
-          onChange={(v) => {
-            look(v);
-            show(false);
-          }}
-          label="左右拖动绕行点云"
-        >
-          <div className="cloud-surface" ref={mount} data-hidden={photo || failed} />
-          <canvas
-            ref={stillImage}
-            className="cloud-photo"
-            hidden={!photo && !failed}
-            aria-label="合成图"
-          />
-        </Scrubber>
-        <span className="cloud-stat j-meta">
-          {failed ? '原始视点' : amount.toLocaleString('en-US') + ' PTS'}
-          <br />Y &nbsp;{((camera.yaw * 180) / Math.PI).toFixed(1)}°
-        </span>
-        <span className="cloud-kind j-meta">
-          单图投影
-          <br />
-          无模型推理
-        </span>
-      </div>
-      <div className="cloud-range">
-        <button onClick={() => show(!photo)} aria-pressed={photo}>
-          {photo ? '回到点云' : '查看画面'}
-        </button>
-        <span className="cloud-gesture">↔ 拖动视点</span>
-        <label>
-          前进
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(walk * 100)}
-            onChange={(e) => {
-              show(false);
-              move(Number(e.target.value) / 100);
-            }}
-            aria-label="前进距离"
-          />
-        </label>
-        <button
-          className="cloud-reset"
-          onClick={() => {
-            look(0.5);
-            move(0);
-            show(false);
-          }}
-        >
-          <Icon name="reset" size={15} />
-          复位
-        </button>
-      </div>
-    </section>
-  );
-}
-
-export function ArtificialGarden({ reduced }: { reduced: boolean }) {
-  const host = useRef<HTMLElement>(null);
-  const [near, prepare] = useState(false);
-  const [recipe, update] = useState(original);
-  useProximity(host, prepare, '440px');
-  const { plate, failed } = useGardenImage(near, recipe);
-  const trace = (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType === 'touch' || reduced) return;
-    const node = event.currentTarget;
-    const rect = node.getBoundingClientRect();
-    node.style.setProperty('--lens-x', clamp((event.clientX - rect.left) / rect.width) * 100 + '%');
-    node.style.setProperty('--lens-y', clamp((event.clientY - rect.top) / rect.height) * 100 + '%');
+  }, [plate, pieces, rail]);
+  useEffect(() => {
+    if (!deep || !plate) return;
+    const lens = pointRoom(field.current!, plate.source);
+    cloud.current = lens;
+    field.current!.dataset.points = String(lens.count);
+    rail.request();
+    return () => {
+      cloud.current = null;
+      lens.destroy();
+    };
+  }, [deep, plate, rail]);
+  useEffect(() => rail.request(), [rail, turn, zoom, width, selected, compare, flat]);
+  useFrame(rail, (s) => {
+    const { p, dt, w, h, x, y, still: quiet } = s;
+    if (!ready && p > 2.46) enable(true);
+    if ((p > 4.14 && p < 6.3) !== pieces) separate(!pieces);
+    if ((p > 4.88 && p < 7.4) !== deep) enter(!deep);
+    const visible = p > 3.34 && p < 7.01;
+    box.current!.style.visibility = visible ? 'visible' : 'hidden';
+    const navWeight = smooth(3.69, 3.96, p) * (1 - smooth(6.18, 6.48, p));
+    nav.current!.style.visibility = navWeight > 0 ? 'visible' : 'hidden';
+    nav.current!.style.opacity = String(navWeight);
+    if (!visible) return;
+    const t = quiet ? clamp(Math.round(p), 4, 6) : p;
+    const v = values.current;
+    let moving = false;
+    const tween = (last: number, goal: number, ms = 162) => {
+      const next = quiet ? goal : approach(last, goal, dt, ms);
+      if (next !== goal) moving = true;
+      return next;
+    };
+    v.distance = tween(v.distance, width);
+    v.input = tween(v.input, Number(compare) * shot(p, 4, 0.5), 115);
+    v.revert = tween(v.revert, Number(flat) * shot(p, 6, 0.46));
+    v.yaw = tween(v.yaw, turn, 88);
+    v.dolly = tween(v.dolly, zoom, 123);
+    const angle = orbitAt(t),
+      route = labLayout(s);
+    const image = carriedImage(s, t, offset);
+    const amount = openingAt(t) * v.distance;
+    const light = smooth(3.679, 3.944, p);
+    const stage = carried.current!;
+    const through = cloud.current ? (1 - v.revert) * smooth(5.44, 5.785, t) : 0;
+    const away = 1 - smooth(6.23, 6.76, p);
+    const exposure = light * (1 - through) * away;
+    place(stage, image);
+    stage.style.opacity = String(exposure);
+    const parts = openPlate.current ? smooth(0, 0.034, amount) : 0;
+    photo.current!.style.opacity = String((1 - parts) * (1 - v.input));
+    stage.style.setProperty('--before', String(v.input));
+    stage.style.setProperty('--glass', String(amount));
+    stage.style.setProperty('--shine', String((x * 0.15 + 0.5 + (t - 5) * 1.7) * 100) + '%');
+    for (const [i, node] of layers.current.entries()) {
+      if (!node) continue;
+      const pose = planePose(s, i, amount);
+      const lift = (v.focus[i] = tween(v.focus[i], Number(i === selected), 145));
+      const isolated = selected !== -1 ? (1 - lift) * 0.82 * smooth(0.04, 0.5, amount) : 0;
+      node.style.opacity = String(parts * (1 - isolated));
+      node.style.zIndex = String(i === selected ? 8 : i);
+      node.style.transform =
+        'translate3d(' +
+        pose.x +
+        'px,' +
+        (pose.y - lift * amount * h * 0.039) +
+        'px,0) perspective(' +
+        Math.max(900, w * 1.34) +
+        'px) rotateZ(' +
+        pose.roll +
+        'deg) rotateX(' +
+        (pose.tilt - amount * 6 * y) +
+        'deg) rotateY(' +
+        (pose.yaw + amount * 7 * x + lift * amount * 15) +
+        'deg) scale(' +
+        (pose.scale + 0.08 * lift * amount) +
+        ')';
+    }
+    const power = through * (1 - smooth(6.5, 6.958, p));
+    const room = field.current!;
+    room.style.opacity = String(power);
+    room.style.setProperty('--gate', String(angle.depth));
+    if (cloud.current && power > 0) {
+      const width = route.wide * (route.small ? 1.46 : 1.67);
+      const grow = mix(image.width / width, 1, angle.depth);
+      place(
+        room,
+        { ...image, width, height: width / gardenAspect },
+        grow * (1 + 0.83 * angle.exit),
+      );
+      cloud.current.update({
+        yaw: angle.yaw + angle.depth * ((v.yaw - 0.5) * 2.1 + x * 0.068),
+        walk: angle.walk + angle.depth * (v.dolly - 0.32) * 1.14,
+        pitch: angle.depth * (y * 0.064 + 0.042),
+        depth: angle.depth,
+      });
+    }
+    const wave = background.current!;
+    wave.style.opacity = String((0.097 + 0.048 * angle.depth) * light * (1 - angle.exit));
+    wave.style.transform =
+      'translate3d(' +
+      ((image.x / w - 0.5) * 70 - x * 3) +
+      '%, ' +
+      (-4 - y * 4) +
+      '%,0) scale(' +
+      (1.21 + angle.exit * 0.52 + amount * 0.21) +
+      ')';
+    for (const [i, word] of lettering.current.entries()) {
+      if (!word) continue;
+      const d = t - 4 - i;
+      word.style.opacity = String(shot(p, 4 + i, 0.5) * [0.48, 0.46, 0.19][i]);
+      word.style.transform =
+        'translate3d(' +
+        (-d * 29 + x * 1.46) +
+        'vw,' +
+        (d * 6 + y * 1.27) +
+        'vh,0) scale(' +
+        (1 + Math.abs(d) * 0.25) +
+        ')';
+    }
+    return moving;
+  });
+  const chooseLayer = (which: number) => {
+    select(which === selected ? -1 : which);
+    if (width < 0.35) spread(1);
   };
   return (
-    <section id="scene-ai" ref={host} className="garden" aria-labelledby="garden-name">
-      <div
-        className="botanical"
-        data-flow
-        onPointerMove={trace}
-        onPointerLeave={(e) => {
-          e.currentTarget.style.removeProperty('--lens-x');
-          e.currentTarget.style.removeProperty('--lens-y');
-        }}
-      >
-        <div aria-hidden className="botanical-back">
-          <img loading="lazy" src={asset(still('membrane'))} alt="" />
-          <div className="moving-lens">
-            <img loading="lazy" src={asset(still('grove'))} alt="" />
+    <>
+      <div className="darkroom" ref={box} aria-hidden>
+        <div className="darkroom-light" ref={background}>
+          {ready && <img src={asset(still('grove'))} alt="" />}
+        </div>
+        {['GROW', 'LAYERS', 'DEPTH'].map((word, i) => (
+          <div
+            key={word}
+            className="wall-word"
+            ref={(el) => {
+              lettering.current[i] = el;
+            }}
+          >
+            {word}
           </div>
-        </div>
-        <div className="botanical-body">
-          <div className="sheet-label j-meta">04 &nbsp; / &nbsp; AI Experiments</div>
-          <h2 id="garden-name">
-            Synthetic <em>Nature</em>
-          </h2>
-          <p>
-            我给生成图留下一条限制。
-            <br />
-            植物可以漫过墙，走廊的尽头要留在原处。
-          </p>
-        </div>
-        <nav className="garden-route" aria-label="AI 实验">
-          {['节点工作流', '图层拆解', '单图世界'].map((name, i) => (
-            <button
-              key={name}
-              onClick={() => {
-                if (i === 0)
-                  host.current
-                    ?.querySelector('.wiring')
-                    ?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' });
-                else navigateScene(i === 1 ? 'layers' : 'world');
+        ))}
+        <div ref={carried} className="emulsion-plate">
+          <div className="plate-base" ref={photo} />
+          {ready && <img className="plate-raw" src={asset(corridor)} alt="" />}
+          {names.map((word, i) => (
+            <div
+              key={word}
+              className="glass-piece"
+              ref={(el) => {
+                layers.current[i] = el;
               }}
             >
-              <small>{num(i + 1)}</small>
-              {name}
-              <Icon name="down" size={16} />
-            </button>
+              <canvas />
+              <div className="refraction" />
+              <small>
+                {num(i + 1)} &nbsp; {word}
+              </small>
+            </div>
           ))}
-        </nav>
+        </div>
+        <div className="focal-cloud" ref={field} />
       </div>
-      {failed && <p role="status">素材加载失败，重新打开页面可重试。</p>}
-      <Mixer recipe={recipe} update={update} plate={plate} />
-      <Dissection reduced={reduced} plate={plate} />
-      <World reduced={reduced} plate={plate} />
-    </section>
+      <Mixer
+        rail={rail}
+        recipe={recipe}
+        update={update}
+        offset={offset}
+        shift={shift}
+        compare={compare}
+        show={show}
+      />
+      <section id="scene-layers" data-control="layers" aria-label="AI 设计实验，拆解图层">
+        <Scrubber
+          className="drag-cell plates-handle"
+          relative
+          label="拖动改变图层间距"
+          value={width}
+          onChange={spread}
+        >
+          <span />
+        </Scrubber>
+        <div className="shot-caption" data-caption="layers">
+          <div className="shot-copy">
+            <small className="slug">
+              04 / 06 <span /> AI 实验 02 · 图层
+            </small>
+            <h2>
+              {selected === -1 ? '光，落在哪一层？' : num(selected + 1) + '  /  ' + names[selected]}
+            </h2>
+            <p>保留尽头的亮处，地面才像是湿的。点选编号，单看一层。</p>
+          </div>
+          <div className="tools separation-tools">
+            <div className="layer-picker">
+              {names.map((name, i) => (
+                <button
+                  key={name}
+                  aria-label={'单看' + name}
+                  aria-pressed={selected === i}
+                  onClick={() => chooseLayer(i)}
+                >
+                  {num(i + 1)}
+                </button>
+              ))}
+            </div>
+            <button
+              className="line-action"
+              onClick={() => {
+                select(-1);
+                spread(width > 0.49 ? 0 : 1);
+              }}
+            >
+              {width > 0.49 ? '收拢' : '拆分'} <span>{width > 0.49 ? '→←' : '←→'}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section id="scene-world" data-control="world" aria-label="AI 设计实验，二维画面的点云空间">
+        <Scrubber
+          className="drag-cell room-handle"
+          label="左右拖动旋转点云"
+          relative
+          value={turn}
+          onChange={(v) => {
+            flatten(false);
+            rotate(v);
+          }}
+        >
+          <span />
+        </Scrubber>
+        <div className="shot-caption" data-caption="world">
+          <div className="shot-copy">
+            <small className="slug">
+              04 / 06 <span /> AI 实验 03 · 单图空间
+            </small>
+            <h2>走进一张照片。</h2>
+            <p>用透视估算远近，再把像素推向深处。拖动视角，看看边界。</p>
+          </div>
+          <div className="tools room-tools">
+            <label className="lab-dial">
+              镜头推进
+              <input
+                type="range"
+                aria-label="镜头推进"
+                min="0"
+                max="100"
+                value={Math.round(zoom * 100)}
+                onChange={(e) => {
+                  flatten(false);
+                  push(+e.target.value / 100);
+                }}
+              />
+            </label>
+            <button className="line-action" onClick={() => flatten(!flat)} aria-pressed={flat}>
+              {flat ? '回到空间' : '看平面'} <span>↔</span>
+            </button>
+            <button
+              className="icon-cap"
+              onClick={() => {
+                rotate(0.5);
+                push(0.32);
+                flatten(false);
+              }}
+              aria-label="复位视角"
+            >
+              <Icon name="reset" size={17} />
+            </button>
+          </div>
+        </div>
+      </section>
+      <div className="lab-notches" ref={nav} data-control="ai layers world">
+        {failed ? (
+          <span role="alert">实验影像暂时无法读取</span>
+        ) : (
+          stages.map((id, i) => (
+            <button data-lab={id} key={id} onClick={() => rail.to(STOPS[id])}>
+              {studies[i]}
+            </button>
+          ))
+        )}
+      </div>
+    </>
   );
 }
