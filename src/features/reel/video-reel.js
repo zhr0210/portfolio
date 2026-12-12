@@ -1,3 +1,4 @@
+import { reelAsset } from './media.js';
 import {
   reelConfig,
   reelWorks,
@@ -210,7 +211,7 @@ export class VideoReel {
       scene.deviceHost = deviceHost;
       scene.cameras.forEach((camera) => deviceHost.append(camera));
       scene.devices = createDeviceLayer(deviceHost, {
-        assetUrl: new URL('./assets/capture-devices.glb', import.meta.url).href,
+        assetUrl: reelAsset('capture-devices.glb'),
         config: reelConfig.deviceLayer,
         onState: (state) => {
           scene.el.classList.toggle('is-device-ready', state === 'ready');
@@ -223,7 +224,7 @@ export class VideoReel {
         onInvalidate: () => this.request(),
       });
       scene.drone = createDroneLayer(deviceHost, {
-        assetUrl: new URL('./assets/mavic-3-pro.glb', import.meta.url).href,
+        assetUrl: reelAsset('mavic-3-pro.glb'),
         config: reelConfig.drone,
         onInvalidate: () => this.request(),
       });

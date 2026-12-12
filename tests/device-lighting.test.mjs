@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createAuthoredPocketLighting } from '../experiments/ai-video/device-lighting.js';
+import { createAuthoredPocketLighting } from '../src/features/reel/device-lighting.js';
 
 function pocketHierarchy() {
   const root = new THREE.Group();

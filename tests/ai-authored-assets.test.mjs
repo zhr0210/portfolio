@@ -3,12 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { reelWorks } from '../experiments/ai-video/video-reel.config.js';
-import { normalizeSequence } from '../experiments/ai-video/ai-generation-sequence.js';
+import { reelWorks } from '../src/features/reel/video-reel.config.js';
+import { normalizeSequence } from '../src/features/reel/ai-generation-sequence.js';
 
-const root = new URL('../experiments/ai-video/assets/', import.meta.url);
+const root = new URL('../public/reel/', import.meta.url);
 const metadata = JSON.parse(
-  readFileSync(new URL('atonement-generation-50-v4.metadata.json', root)),
+  readFileSync(
+    new URL(
+      '../experiments/ai-video/assets/atonement-generation-50-v4.metadata.json',
+      import.meta.url,
+    ),
+  ),
 );
 const bytes = readFileSync(new URL(metadata.atlas.asset, root));
 const sha = (data) => createHash('sha256').update(data).digest('hex');

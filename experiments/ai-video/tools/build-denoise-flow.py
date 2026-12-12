@@ -22,7 +22,10 @@ def main():
     metadata = json.loads(args.metadata.read_text(encoding='utf-8'))
     root = args.metadata.resolve().parent
     atlas = cv2.imread(str(root / metadata['atlas']['asset']))
-    cover = cv2.imread(str(root / metadata['reference']['asset']))
+    reference = root / metadata['reference']['asset']
+    if not reference.is_file():
+        reference = Path(__file__).resolve().parents[3] / 'public' / 'reel' / reference.name
+    cover = cv2.imread(str(reference))
     if atlas is None or cover is None:
         raise ValueError('Cannot decode the atlas or reference image')
     columns, rows = metadata['atlas']['columns'], metadata['atlas']['rows']

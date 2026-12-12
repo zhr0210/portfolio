@@ -76,6 +76,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkpoints", required=True, type=Path)
     parser.add_argument("--assets", required=True, type=Path)
+    parser.add_argument("--media", type=Path, help="Directory for the cover and exported runtime atlas")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--width", type=int, default=512)
     args = parser.parse_args()
@@ -99,7 +100,10 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     frame_dir = args.output / "frames"
     frame_dir.mkdir(exist_ok=True)
-    source = args.assets / definition["reference"]["asset"]
+    media = args.media or args.assets
+    source = media / definition["reference"]["asset"]
+    if not source.is_file() and args.media is None:
+        source = Path(__file__).resolve().parents[3] / "public" / "reel" / source.name
     source_hash = digest(source)
     x, y, w, h = definition["reference"]["crop"]
     width = args.width
@@ -143,7 +147,7 @@ def main():
     for step, frame in enumerate(frames):
         atlas.paste(Image.fromarray(frame), ((step % columns) * width, (step // columns) * height))
     atlas_name = f"atonement-generation-50-{version}.png"
-    atlas_path = args.assets / atlas_name
+    atlas_path = media / atlas_name
     if atlas_path.exists():
         raise FileExistsError("Use a new asset version instead of overwriting an existing atlas")
     atlas.save(atlas_path, compress_level=9)

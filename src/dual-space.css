@@ -246,7 +246,7 @@ body[data-at-hero='true'] .dual-edition .site-nav > .nav-chapter {
 .dual-edition .inline-menu button[aria-current='location'] {
   color: white;
 }
-/* The works document has no route to the next section on wheel/touch. */
+/* The panorama shares a sticky stage with the reel. The folio has its own reading position. */
 .dual-edition .works-realm {
   background: #050607;
 }
@@ -289,22 +289,9 @@ body[data-space='works'] .flow-panorama-controls {
   visibility: visible;
   opacity: 1;
 }
-body[data-overlay-open='true'] .flow-panorama-controls {
+body[data-overlay-open='true'] .flow-panorama-controls:not(:has(.filter-popover)) {
   opacity: 0 !important;
   visibility: hidden !important;
-}
-.dual-edition .case-list-view {
-  background: #0b0d0f;
-  padding-bottom: 150px;
-}
-.dual-edition .case-list-heading {
-  padding-bottom: 75px;
-}
-.dual-edition .case-row {
-  min-height: 222px;
-}
-.dual-edition .case-list-end {
-  padding-bottom: 35px;
 }
 /* One vertical diffusion mask. No side blur. Fixed UI lies above it. */
 .dual-edition .flow-edge-diffusion {
@@ -477,20 +464,6 @@ body[data-space='works'] .dual-edition .flow-edge-diffusion {
     bottom: 57px;
     right: 0;
     width: 205px;
-  }
-  .dual-edition .case-list-view {
-    padding-top: 120px;
-    padding-bottom: 135px;
-  }
-  .dual-edition .case-list-heading {
-    padding-bottom: 43px;
-    gap: 20px;
-  }
-  .dual-edition .case-list-heading h2 {
-    font-size: 40px;
-  }
-  .dual-edition .case-row {
-    min-height: 179px;
   }
   .dual-edition .flow-edge-diffusion {
     backdrop-filter: blur(4px);

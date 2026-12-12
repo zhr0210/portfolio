@@ -308,7 +308,7 @@
   {
     "path": "site/prototype-directions/assets/vertical-film-sheet.jpg",
     "sha256": "7b69802f175e13557d65c141ae4f97e8ca9b862ab29beb31497cf95597d70e50",
-    "sharedWith": "experiments/ai-video/assets/vertical-film-sheet.jpg"
+    "sharedWith": "public/reel/vertical-film-sheet.jpg"
   },
   {
     "path": "site/prototype-directions/index.html",

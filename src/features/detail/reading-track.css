@@ -1,0 +1,141 @@
+.reading-track {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  gap: 5px;
+  color: #ebe9e3ab;
+}
+.reading-track button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0 8px;
+  letter-spacing: 0.05em;
+  font-size: 10px;
+  text-align: left;
+  min-height: 36px;
+}
+.reading-track button:is([aria-current='true'], :hover, :focus-visible) {
+  color: #fff;
+}
+.reading-track button i {
+  display: block;
+  height: 2px;
+  width: 100%;
+  background: #ebe9e330;
+  position: relative;
+}
+.reading-track button[aria-current='true'] i {
+  background: #ebe9e380;
+}
+.reading-track button i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--read, 0));
+  transform-origin: left;
+  background: #ebe9e3;
+}
+.reading-track output {
+  font:
+    11px/1 ui-monospace,
+    monospace;
+  min-width: 4ch;
+  text-align: right;
+}
+.artwork-card .reading-track + .artwork-actions {
+  margin-top: 4px;
+  padding-top: 5px;
+  border: none;
+}
+.artwork-card .artwork-reader {
+  overscroll-behavior: contain;
+}
+.artwork-card .artwork-actions > button {
+  min-height: 36px;
+  font-size: 11px;
+}
+@media (max-width: 680px), (max-height: 630px) {
+  .artwork-card .artwork-meta {
+    display: none;
+  }
+  .artwork-card .reading-track {
+    margin-top: 0;
+  }
+  .artwork-card .reading-track button {
+    padding: 3px 0;
+    gap: 5px;
+    min-height: 28px;
+  }
+  .artwork-card .reading-track + .artwork-actions {
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .artwork-card .artwork-copy {
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 680px) and (max-height: 650px) {
+  .artwork-card .artwork-information {
+    padding-top: 10px;
+  }
+  .artwork-card .artwork-copy {
+    padding-block: 6px;
+  }
+  .artwork-card .artwork-description {
+    margin-top: 7px;
+  }
+  .artwork-card .artwork-en {
+    display: none;
+  }
+}
+
+/* Short landscape phones can keep the original side-by-side glass composition. */
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 465px) {
+  .artwork-layer .artwork-card.layout-portrait.is-long {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    width: min(724px, calc(100vw - 32px));
+    height: calc(100dvh - 32px);
+    max-height: none;
+    overflow: hidden;
+    gap: clamp(12px, 2.6vw, 22px);
+    padding: 12px;
+    border-radius: 26px;
+  }
+  .artwork-layer .artwork-card.is-long .artwork-media-pane {
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    border-radius: 17px;
+  }
+  .artwork-layer .artwork-card.is-long .artwork-information {
+    padding: 5px 4px 0 0;
+    overflow-y: auto;
+  }
+  .artwork-card.is-long .artwork-close {
+    top: 8px;
+    right: 9px;
+  }
+  .artwork-card.is-long .artwork-info-top {
+    padding-right: 37px;
+    min-height: 22px;
+  }
+  .artwork-card.is-long .artwork-tags,
+  .artwork-card.is-long .artwork-hairline {
+    display: none;
+  }
+  .artwork-card.is-long .artwork-copy {
+    padding: 12px 0;
+  }
+  .artwork-card.is-long .artwork-copy h2 {
+    font-size: clamp(19px, 3vw, 24px);
+  }
+  .artwork-card.is-long .artwork-description {
+    font-size: 11px;
+    line-height: 1.72;
+    margin-top: 9px;
+  }
+}

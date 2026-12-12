@@ -40,22 +40,31 @@ function ContactDialog({ onClose, initialType = '品牌与平面设计', initial
     [idea, setIdea] = React.useState(initialIdea),
     [status, setStatus] = React.useState('');
   const text = () =>
-    `致 ${profile.name}：\n\n你好，我是 ${name.trim() || '一位新的合作伙伴'}。\n合作方向：${type}\n需求：${idea.trim() || '希望进一步沟通合作的可能。'}\n回复邮箱：${email.trim() || '待补充'}\n\n期待交流。`;
+    [
+      profile.name + '，你好！',
+      name.trim() && '我是' + name.trim() + '。',
+      '想和你聊聊「' + type + '」方面的合作。',
+      idea.trim(),
+      email.trim() && '欢迎通过 ' + email.trim() + ' 联系我。',
+      '期待交流。',
+    ]
+      .filter(Boolean)
+      .join('\n');
   const submit = async (e) => {
     e.preventDefault();
     const copied = await copyText(text());
     setStatus(
-      copied ? '合作邀约已复制。未发送任何邮件。' : '自动复制未获授权。请选中下方文本手动复制。',
+      copied ? '邀约已复制，可粘贴到邮件或聊天中。' : '自动复制未获授权。请选中下方文本手动复制。',
     );
   };
   return (
     <Dialog title={'CONTACT / 合作邀约'} onClose={onClose}>
       <h2>
-        {'把你的想法'}
+        {'从一个想法'}
         <br />
-        <em>{'带进下一帧。'}</em>
+        <em>{'开始。'}</em>
       </h2>
-      <form onSubmit={submit} className={'contact-form'}>
+      <form onChange={() => setStatus('')} onSubmit={submit} className={'contact-form'}>
         <div className={'form-row'}>
           <label>
             {'你的称呼'}
@@ -91,7 +100,7 @@ function ContactDialog({ onClose, initialType = '品牌与平面设计', initial
             rows={'3'}
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
-            placeholder={'项目背景、内容、时间安排……'}
+            placeholder={'希望谁看到？想让他们记住什么？'}
           />
         </label>
         <div className={'form-actions'}>
@@ -113,7 +122,7 @@ function ContactDialog({ onClose, initialType = '品牌与平面设计', initial
       <p className={'content-note'}>
         {profile.email
           ? `收件人：${profile.email}。表单内容仅用于生成你的邮件草稿。`
-          : '尚未配置收件邮箱。此处可以整理并复制邀约，不会上传或发送表单内容。'}
+          : '复制后，可粘贴到邮件或聊天中。填写的内容仅保留在本次对话框中。'}
       </p>
       <p className={'action-status'} aria-live={'polite'}>
         {status}
@@ -131,7 +140,7 @@ function ContactDialog({ onClose, initialType = '品牌与平面设计', initial
 }
 export { ContactDialog };
 function ResumeDialog({ onClose }) {
-  const summary = `${profile.name}\n${profile.title}\n\n能力方向\n${profile.skills.map((s) => '— ' + s).join('\n')}\n\n作品类型\n公众号视觉内容、品牌与平面设计、影像与创意实验。\n\n说明\n这是根据原项目内容整理的作品与能力摘要，不是完整任职简历。正式经历和联系方式尚待本人补充。`;
+  const summary = `${profile.name}\n${profile.title}\n\n能力方向\n${profile.skills.map((s) => '— ' + s).join('\n')}\n\n作品类型\n公众号视觉内容、品牌与平面设计、影像与创意实验。`;
   return (
     <Dialog title={'PROFILE / 个人能力档案'} onClose={onClose}>
       <h2>
@@ -148,13 +157,12 @@ function ResumeDialog({ onClose }) {
               {i + 1}
             </small>
             <span>{s}</span>
-            <Icon name={'diagonal'} />
           </div>
         ))}
       </div>
       <p className={'content-note'}>
         {
-          '正式简历文件、任职信息与联系方式尚未提供。以下导出的是作品与能力摘要，不会将原站的项目示例冒充完整履历。'
+          '从一张照片的取景，到一篇长图的停顿，再到一段影像的剪辑，我关心的是人会先看到什么，又会记住什么。'
         }
       </p>
       <div className={'form-actions'}>
@@ -170,9 +178,7 @@ function ResumeDialog({ onClose }) {
             {'下载完整简历 '}
             <Icon name={'download'} />
           </a>
-        ) : (
-          <span className={'resume-pending'}>{'完整简历待上传'}</span>
-        )}
+        ) : null}
       </div>
     </Dialog>
   );

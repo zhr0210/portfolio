@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { solveDenoise } from '../experiments/ai-video/ai-denoise-solver.js';
+import { solveDenoise } from '../src/features/reel/ai-denoise-solver.js';
 
 const width = 32,
   height = 18;

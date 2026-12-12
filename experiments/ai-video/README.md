@@ -1,5 +1,7 @@
 # 纵向视频展示实验页
 
+主站「作品全景」向下滚动可进入同一播放器。独立实验的入口、离线工具和素材记录保留在本目录。下文的运行时代码文件均位于 `src/features/reel/`，网页使用的媒体在 `public/reel/`。
+
 2026-10-17 rev=38 改为边缘镜像延展：移除 rev=37 的高斯模糊、独立底层放大／位移和渐变柔化。实时填充与清晰视频共享 1.12 缩放及同一个有向位移，按实际 cover 裁切窗口翻转相邻上下边缘，填充仍位于视频下方。封面回退使用同样的上下镜像。`mirrorEdgeInset: 2` 排除演示片编码边缘暗行，镜像接点与清晰层 2px 裁切保持一致；原视频文件不改。采样最长边提高至约 1280px，像素比上限 1.5，保持原单视频解码及回调清理。
 
 92 项测试、主站与视频构建通过，验证反射源窗口、正反变换和 2px 内侧接缝坐标。实际页面填充与视频的 CSS 变换完全一致，filter／mask 为 none，页面仍为六个 video；桌面及 390×844 窄屏正反滚动通过，控制台无应用错误。主站桌面／手机宽度首页、菜单、作品浏览、720px 详情及返回通过；未测真机触控。截图位于本机忽略目录 `G:/zuopingji/Portfolio/output/video-mirror-rev38`。
@@ -20,7 +22,7 @@
 
 2026-10-17 rev=34 验证：88 项测试、主站与视频实验构建通过；实际页面完成于约 6.9，回滑至 6.6 及 5.4 时仍保持进度 1 与视频展示，回到约 3.9 时重置，再次进入 6.0 显示代码阶段；未完成时反向至 5.7 正常还原汇聚进度。桌面与 390×844 窄屏模拟检查导航、锁定和返回，主站首页、菜单、作品浏览、720px 详情加载及关闭返回通过。没有应用运行错误；开发页记录一条 Vite 热更新 WebSocket 连接失败，不影响普通页面与影片加载。未进行真机触控测试。正常窗口截图在本机忽略目录 `G:/zuopingji/Portfolio/output/ai-transition-rev34/completed-return.png`。
 
-黑色背景的纵向视频展示，三条实拍共享 Sony、Pocket 与无人机背景，随后展示三条 AI 视频；首条包含参考图汇聚、字符计算与去噪生成，后两条直接上移接续播放。独立于 React 主站，不参与 `dist/` 构建。
+黑色背景的纵向视频展示，三条实拍共享 Sony、Pocket 与无人机背景，随后展示三条 AI 视频；首条包含参考图汇聚、字符计算与去噪生成，后两条直接上移接续播放。本实验入口独立构建，主站按需加载共享播放器。
 
 在仓库根目录运行：
 
@@ -32,7 +34,7 @@ npm run dev:video
 
 本机 4184 预览保留 `/prototype-directions/ai-video.html` 路径。菜单中的“返回作品集”打开 4173 主站；需要同时运行 `npm run dev`。实验使用独立的 Vite 缓存 `node_modules/.vite-ai-video`，避免与主站同时启动时互相覆盖依赖预构建结果。实验使用 Vite 解析 Three.js 的 npm 模块，不能再直接用 Python 服务源码。
 
-独立打包运行 `npm run build:video`，结果在 `dist-experiments/`；运行 `npm run preview:video` 可验证打包后的页面和资源。实验配置关闭 `publicDir`，不复制主站作品素材。主站仍只发布 `dist/`。
+独立打包运行 `npm run build:video`，结果在 `dist-experiments/`；运行 `npm run preview:video` 可验证打包后的页面和资源。实验配置仅复制 `public/reel/` 到独立构建的根目录。主站仍只发布 `dist/`。
 
 - Sony 与 Pocket 使用同一透明 Three.js 背景，三条实拍只加载一份 `capture-devices.glb`，保持 Blender 原动画与灯光。实拍中心为 0、1.8、3.6；背景动画行程为 −0.9…4.5，共 5.4 单位，是原行程三倍，所以相同滚轮位移下旋转采样速度为原来的三分之一。设备只向上进入、退出一次，反向滚动回看，不重复出现。Sony 在左侧，Pocket 移至同一左侧通道的下方，并晚于无人机入场；无人机位于原 Pocket 的右侧位置。桌面以 16:9 构图为基准，缩窄允许自然裁切；手机沿用错峰构图。
 - 视频保持中等尺寸，展示区占窗口高度的 40%，宽度达到桌面 24px／手机 16px 安全边距时只限制宽度，保持原比例并居中裁切。实拍画面尺寸、标题参数的相对位置、视差和设备材质灯光保持原样；设备滚动区间按三条实拍扩展。实拍画面、标题与参数保持不透明，随滚动上移出画面；标题与参数使用同向、连续的有向视差，全部内容移出后才隐藏场景。画面上下的暗角帮助文字和菜单保持清晰。
@@ -52,7 +54,7 @@ npm run dev:video
 
 ## 修改参数与内容
 
-编辑 `video-reel.config.js`：`reelWorks` 配置标题、类型、视频路径和参数；每个 AI 作品可选 `poster`、`references` 与 `generationSequence`；`generate: false` 让后续 AI 视频直接上移播放。替换正式视频后移除 `demo: true` 并提供匹配封面或保留自动提取首帧。演示片可通过 `tools/build-demo-films.py` 重建，需要 Python `imageio_ffmpeg`。当前作品配置 51 帧生图图集，`mode: 'baked'` 要求 `steps` 连续为 0…50，最后的 `posterFrame` 为 50；网格为 8 列、7 行。未指定 mode 的旧序列仍走可选 `flowAtlas` 路径，两种序列均最多 64 帧。也可导入 ComfyUI / Diffusers 的真实步骤，但须在素材记录中区别来源。载入本地视频时取消内置序列，提取该视频的无损首帧，用 Worker 重新计算 50 次艺术重构，防止旧素材串片。参考图的 `src / poster`、`scale / opacity / tilt` 与 `scatter: { x, y }` 可按作品配置。资源用字面量 `new URL('./assets/filename.ext', import.meta.url).href`，以便 Vite 打包。
+编辑 `video-reel.config.js`：`reelWorks` 配置标题、类型、视频路径和参数；每个 AI 作品可选 `poster`、`references` 与 `generationSequence`；`generate: false` 让后续 AI 视频直接上移播放。替换正式视频后移除 `demo: true` 并提供匹配封面或保留自动提取首帧。演示片可通过 `tools/build-demo-films.py` 重建，需要 Python `imageio_ffmpeg`。当前作品配置 51 帧生图图集，`mode: 'baked'` 要求 `steps` 连续为 0…50，最后的 `posterFrame` 为 50；网格为 8 列、7 行。未指定 mode 的旧序列仍走可选 `flowAtlas` 路径，两种序列均最多 64 帧。也可导入 ComfyUI / Diffusers 的真实步骤，但须在素材记录中区别来源。载入本地视频时取消内置序列，提取该视频的无损首帧，用 Worker 重新计算 50 次艺术重构，防止旧素材串片。参考图的 `src / poster`、`scale / opacity / tilt` 与 `scatter: { x, y }` 可按作品配置。用 `reelAsset('filename.ext')` 引用 `public/reel/` 下的资源。
 
 AI 调参集中在 `reelConfig.aiGeneration`：`scrollSpan` 与 `stages` 控制行程和阶段边界；`seed`、`fontSize / mobileFontSize`、`subdivisionLevels` 与 `noiseStrength` 控制参考图、代码和字符转噪点。参考图分布、上移与视差参数保持原值。`denoiseSteps` 为进度显示的步数，当前 50；内置图集有固定的 51 张画面，不受 Worker 参数影响。`solverWidth / solverMobileWidth`、`solverWarp / solverNoise` 只用于载入新视频或没有图集时的代码兼容路径。`generationSequence.detailStart` 用步骤单位控制原封面高频补偿开始点，当前为 48，防止提前注入完成态细节。`sequenceFlowStrength / sequenceRegionLag` 只用于旧 flow 序列，不会改变 baked 序列。图集关闭 mipmap，按半像素边界取样防止串格；默认 GPU RGBA 纹理约 31.65 MB，所有手机和桌面共用同一图集。窗口缩放只改变布局和采样裁切，保留进度；手机像素比上限 1，桌面 1.5。低于 4096px 纹理上限的设备、图集失败、WebGL 不可用或减少动态时沿用现有兼容路径。原封面、参考图和模型贴图不修改；生成原图及逐帧 PNG 保存在本机 `output/ai-generation/atonement-v4/`，不提交、不加入构建。
 
@@ -82,7 +84,7 @@ AI 调参集中在 `reelConfig.aiGeneration`：`scrollSpan` 与 `stages` 控制�
 
 ## Blender 资产
 
-`assets/capture-devices.glb` 约 50.10 MB（50,099,584 字节），172 个网格、约 11 万三角面、单一共同动画。相机源模型为 Sony A7RM3，Pocket 为 Osmo Pocket 3；影片拍摄参数仍来自 `reelWorks`，不自动用模型名称覆盖。按用户要求保留原始贴图分辨率：Sony 主体／镜筒为 4096px，Pocket 为 2048px，小型光学／指示灯贴图保持原有 128px。全部内嵌无损 PNG，不降采样、不使用有损 WebP，也未减面。高分辨率贴图增加下载体积和显存需求；网页给贴图设置硬件支持范围内最高 8 倍各向异性过滤，改善斜面清晰度。仅包含 `z轴移动` 与 `空物体` 完整子树和原 35 mm 透视相机；排除未完成无人机、Pocket 未绑定的静态残留及 AREA 灯。面光不打包进 GLB；Pocket 的原场景灯光记录保存在 `device-lighting.js` 并由运行时重建。
+`public/reel/capture-devices.glb` 约 50.10 MB（50,099,584 字节），172 个网格、约 11 万三角面、单一共同动画。相机源模型为 Sony A7RM3，Pocket 为 Osmo Pocket 3；影片拍摄参数仍来自 `reelWorks`，不自动用模型名称覆盖。按用户要求保留原始贴图分辨率：Sony 主体／镜筒为 4096px，Pocket 为 2048px，小型光学／指示灯贴图保持原有 128px。全部内嵌无损 PNG，不降采样、不使用有损 WebP，也未减面。高分辨率贴图增加下载体积和显存需求；网页给贴图设置硬件支持范围内最高 8 倍各向异性过滤，改善斜面清晰度。仅包含 `z轴移动` 与 `空物体` 完整子树和原 35 mm 透视相机；排除未完成无人机、Pocket 未绑定的静态残留及 AREA 灯。面光不打包进 GLB；Pocket 的原场景灯光记录保存在 `device-lighting.js` 并由运行时重建。
 
 原 `.blend` 留在用户提供的位置且不被覆盖；参考 `bin-render-04.webp` 修复的完整场景另存为 Downloads 中的 `camera 无人机-pocket3-reference.blend`，不进入网站包或 Git。Sony 哑光处理保持原样。Pocket 的 110 个网格重新按实际零件绑定材质：石墨灰塑料、灰色防滑板、缎光云台、电机盖、镜头框、真实镜片照片、透明保护窗、黑色屏幕、橡胶摇杆、细橙色快门环、绿色状态灯和暗色接口。背面 DJI 印刷使用现有文字面的浅色材质，不新增几何。修复镜片 `.001` UV 选择和法线贴图的 Non-Color 设置；仅在复制网格上删除损坏的 `custom_normal` 属性，保留几何、原 UV、平滑边、层级和材质修复。原尺寸颜色图保留 OSMO / POCKET 3 字样，镜片与快门使用原颜色图。导出在独立后台 Blender 进程完成，保留当前编辑器的未保存修改与无人机原场景。本次惯性动画完整副本另存为 Downloads 中的 `camera 无人机-inertia-216.blend`。导出记录在 `assets/capture-devices.metadata.json`，分零件参数及可重现方式见 [tools/README.md](tools/README.md)。
 
@@ -93,7 +95,7 @@ AI 调参集中在 `reelConfig.aiGeneration`：`scrollSpan` 与 `stages` 控制�
 - [Blender glTF 导出](https://docs.blender.org/manual/en/4.5/addons/import_export/scene_gltf2.html)
 - [Oryzo](https://oryzo.ai/) / [Lusion 官方案例](https://lusion.co/projects/oryzo_ai/)
 
-用户的实拍设计图作为一张共享图集保存为 `assets/vertical-film-sheet.jpg`。网页通过 CSS 裁切中央画面和两台相机，保持原始文件不变，避免重复保存多份素材。AI 设计图只用于布局参照。
+用户的实拍设计图作为一张共享图集保存为 `public/reel/vertical-film-sheet.jpg`。网页通过 CSS 裁切中央画面和两台相机，保持原始文件不变，避免重复保存多份素材。AI 设计图只用于布局参照。
 
 `npm test` 包含实拍视频尺寸与进退时序、AI 独立行程、阶段边界连续性、确定性轨迹、手机上下分布及封面裁切一致性的检查。上一版纵向设计副本保存在 `G:\zuopingji\Portfolio-before-tv-reveal-20261001`，也可通过 Git 提交 `abe9148` 恢复。撤回的电视开机版本保存在 `G:\zuopingji\Portfolio-tv-reference-20261001`。旧横向设计副本仍在 `G:\zuopingji\Portfolio-before-vertical-video-20260930`。
 

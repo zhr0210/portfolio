@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { releaseScene } from '../experiments/ai-video/device-layer.js';
-import { reelConfig } from '../experiments/ai-video/video-reel.config.js';
-import { createDroneRig, rotorControllers, rotorPhase } from '../experiments/ai-video/drone-rig.js';
-const asset = new URL('../experiments/ai-video/assets/mavic-3-pro.glb', import.meta.url);
+import { releaseScene } from '../src/features/reel/device-layer.js';
+import { reelConfig } from '../src/features/reel/video-reel.config.js';
+import { createDroneRig, rotorControllers, rotorPhase } from '../src/features/reel/drone-rig.js';
+const asset = new URL('../public/reel/mavic-3-pro.glb', import.meta.url);
 const bytes = readFileSync(asset);
 const metadata = JSON.parse(
   readFileSync(

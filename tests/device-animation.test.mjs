@@ -9,12 +9,10 @@ import {
   Quaternion,
   QuaternionKeyframeTrack,
 } from 'three';
-import { sampleDeviceTimeline } from '../experiments/ai-video/device-layer.js';
-import { reelConfig } from '../experiments/ai-video/video-reel.config.js';
+import { sampleDeviceTimeline } from '../src/features/reel/device-layer.js';
+import { reelConfig } from '../src/features/reel/video-reel.config.js';
 
-const bytes = readFileSync(
-  new URL('../experiments/ai-video/assets/capture-devices.glb', import.meta.url),
-);
+const bytes = readFileSync(new URL('../public/reel/capture-devices.glb', import.meta.url));
 const jsonLength = bytes.readUInt32LE(12);
 const gltf = JSON.parse(bytes.subarray(20, 20 + jsonLength));
 const binaryStart = 28 + jsonLength;

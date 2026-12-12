@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { reelConfig } from '../experiments/ai-video/video-reel.config.js';
+import { reelConfig } from '../src/features/reel/video-reel.config.js';
 import {
   denoiseFrame,
   normalizeSequence,
   sequenceInterval,
-} from '../experiments/ai-video/ai-generation-sequence.js';
+} from '../src/features/reel/ai-generation-sequence.js';
 
 const config = reelConfig.aiGeneration;
 // The previous authored example remains a fixture for the optional import interface.

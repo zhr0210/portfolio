@@ -5,16 +5,16 @@
 export const siteConfig = {
   typography: {
     aboutTitle: 'clamp(46px,5.45vw,100px)', // 关于我的主标题
-    aboutTitleMobile: '8.7vw',
+    aboutTitleMobile: '10.6vw',
     aboutBody: 'clamp(12px,1.03vw,17px)', // 关于我的中文正文
-    aboutBodyMobile: '11px',
+    aboutBodyMobile: 'clamp(12px,3.28vw,17px)',
     aboutLineHeight: 1.95,
     methodTitle: 'clamp(46px,6.15vw,116px)',
-    methodTitleMobile: '9.2vw',
+    methodTitleMobile: '10.6vw',
     archiveTitle: 'clamp(46px,4.65vw,92px)',
-    archiveTitleMobile: '10vw',
+    archiveTitleMobile: '9.9vw',
     evidenceTitle: 'clamp(46px,5.5vw,102px)',
-    evidenceTitleMobile: '9vw',
+    evidenceTitleMobile: '10.6vw',
     detailTitleCompact: '23px',
     detailBodyCompact: '10px',
     detailBodyWeight: 400,
@@ -27,13 +27,15 @@ export const siteConfig = {
     detailLineHeight: 1.95,
   },
   layout: {
-    aboutScrollScreens: 8.2, // 关于我的滚动长度（8.2 屏）
+    aboutScrollScreens: 12.8, // 关于我的滚动长度，单位为屏
     detailRadius: '36px',
     detailGap: '24px',
     detailPadding: '20px',
   },
   motion: {
     openingDuration: 7160,
+    filmDamping: 95, // 影像转场跟随滚动的时间常数
+    filmTravel: 62, // 从全景到影像的滚动长度，单位 dvh
     spaceDuration: 580, // 关于我 / 作品切换时长
     screenBoot: 1550, // 全景作品显现时长
     detailClose: 250,
@@ -68,6 +70,7 @@ export function applySiteConfig(): void {
   const root = document.documentElement;
   const t = siteConfig.typography;
   const variables: Record<string, string | number> = {
+    '--film-travel': siteConfig.motion.filmTravel + 'dvh',
     '--design-about-title': t.aboutTitle,
     '--design-about-title-mobile': t.aboutTitleMobile,
     '--design-about-body': t.aboutBody,

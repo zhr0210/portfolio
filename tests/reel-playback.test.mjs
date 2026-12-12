@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectPlaybackScene } from '../experiments/ai-video/reel-playback.js';
-import { reelConfig, reelWorks } from '../experiments/ai-video/video-reel.config.js';
+import { selectPlaybackScene } from '../src/features/reel/reel-playback.js';
+import { reelConfig, reelWorks } from '../src/features/reel/video-reel.config.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { devicePose, deviceTime } from '../experiments/ai-video/device-motion.js';
+import { devicePose, deviceTime } from '../src/features/reel/device-motion.js';
 
 test('Scroll exit keeps the outgoing video playing until the next ready film centers', () => {
   const previous = { scene: 'previous', visible: true, centered: true, ready: true };

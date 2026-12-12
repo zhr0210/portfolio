@@ -6,8 +6,8 @@ import {
   referenceFrames,
   sheet,
   filmCrop,
-} from '../experiments/ai-video/video-reel.config.js';
-import { reelLayout } from '../experiments/ai-video/reel-motion.js';
+} from '../src/features/reel/video-reel.config.js';
+import { reelLayout } from '../src/features/reel/reel-motion.js';
 import {
   reelTimeline,
   generationProgress,
@@ -16,8 +16,8 @@ import {
   referencePose,
   referenceArrival,
   mediaUV,
-} from '../experiments/ai-video/ai-generation-motion.js';
-import { createCodePixels } from '../experiments/ai-video/ai-generation-code.js';
+} from '../src/features/reel/ai-generation-motion.js';
+import { createCodePixels } from '../src/features/reel/ai-generation-code.js';
 
 const config = reelConfig.aiGeneration;
 const geometry = (W = 1440, H = 900) => reelLayout(W, H, reelConfig, filmCrop[2] / filmCrop[3]);

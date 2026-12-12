@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { VideoReel } from '../ai-video/video-reel.js';
-import '../ai-video/video-reel.css';
+import { VideoReel } from '../../src/features/reel/video-reel.js';
+import '../../src/features/reel/video-reel.css';
 import { Arrow } from './common';
 
 export default function Film({ active, back }: { active: boolean; back: () => void }) {

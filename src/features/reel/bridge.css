@@ -1,0 +1,178 @@
+.works-run {
+  height: calc(100dvh + var(--film-travel, 62dvh));
+  position: relative;
+}
+.works-run.is-list {
+  height: auto;
+}
+.works-stage {
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  overflow: hidden;
+  height: 100dvh;
+  background: #060707;
+}
+.works-run.is-list .works-stage {
+  position: relative;
+  height: auto;
+  overflow: visible;
+}
+.works-run:not(.is-list) #scene-works {
+  opacity: var(--film-field, 1);
+  transform: scale(var(--film-scale, 1));
+  transform-origin: center;
+}
+.works-run:not(.is-list) .panorama-canvas {
+  touch-action: pan-y pinch-zoom;
+}
+.film-entry,
+.film-exit {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 14;
+  color: #eee;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+.film-entry {
+  left: 50%;
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 66px);
+  transform: translateX(-50%);
+  min-height: 38px;
+  padding: 0 17px;
+  background: #0a0b0cb8;
+  border: 1px solid #ebe9e335;
+  backdrop-filter: blur(15px);
+  border-radius: 40px;
+}
+.film-entry {
+  opacity: var(--film-ui, 1);
+}
+.film-entry[inert] {
+  pointer-events: none;
+}
+.film-entry sup,
+.film-exit small {
+  color: var(--ct-accent);
+  font:
+    11px/1.2 ui-monospace,
+    monospace;
+}
+.film-entry svg {
+  transition: translate 0.3s;
+}
+.film-entry:hover svg {
+  translate: 0 3px;
+}
+.film-aperture,
+.film-zoom,
+.film-host,
+.film-load {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+.film-aperture {
+  z-index: 12;
+  overflow: hidden;
+  background: #050606;
+  opacity: var(--film-alpha);
+  clip-path: inset(calc(1% * var(--film-top)) calc(1% * var(--film-side)));
+}
+.film-zoom {
+  transform: scale(var(--film-zoom));
+}
+.film-load {
+  display: grid;
+  place-items: center;
+  color: var(--ct-paper);
+  font-size: 14px;
+  animation: film-wait 0.3s 0.35s both;
+}
+@keyframes film-wait {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.film-host .reel-header {
+  top: 29px;
+  right: 4.8vw;
+}
+.film-host .reel-menu-toggle {
+  font-size: 18px !important;
+  letter-spacing: 0.02em;
+  font-weight: 600 !important;
+}
+.film-exit {
+  top: 25px;
+  left: 4.8vw;
+  min-height: 46px;
+}
+.film-exit svg {
+  rotate: 180deg;
+}
+.film-exit small {
+  border-left: 1px solid #ffffff36;
+  padding-left: 12px;
+}
+body[data-film] .portfolio-app :is(.site-nav, .space-dock-wrap, .flow-edge-diffusion),
+body[data-film] .flow-panorama-controls {
+  opacity: var(--film-ui, 0) !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+body[data-film] :is(.flow-panorama-controls, .site-nav, .space-dock-wrap) * {
+  pointer-events: none !important;
+}
+body[data-film='film'] :is(.flow-panorama-controls, .site-nav, .space-dock-wrap) {
+  visibility: hidden !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-load {
+    animation: none;
+  }
+}
+body[data-film='film'] .film-zoom {
+  transform: none;
+}
+@media (max-width: 767px) {
+  .film-entry {
+    font-size: 11px;
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 56px);
+    padding-inline: 13px;
+    min-height: 34px;
+  }
+  .film-exit {
+    top: 16px;
+    left: 6vw;
+    font-size: 12px;
+  }
+  .film-host .reel-header {
+    top: 20px;
+    right: 6vw;
+  }
+  .film-host .reel-menu-toggle {
+    font-size: 16px !important;
+  }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  .film-entry {
+    bottom: 24px;
+    left: auto;
+    right: calc(4vw + 88px);
+    transform: none;
+  }
+}
+/* The embedded player hands negative wheel input to the page on its first frame. */
+.film-host .video-reel {
+  overscroll-behavior-y: auto;
+}
+.film-aperture[inert] {
+  pointer-events: none;
+}

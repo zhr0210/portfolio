@@ -1,6 +1,6 @@
 # Kilian Zhou · Continuum 5.1
 
-主站采用 React 19 + Vite + TypeScript，保留 Continuum 5.0 的视觉、七件完整作品、矢量字体开场、滚动叙事和玻璃详情页。GSAP 管理空间切换，全景采用与现有设计一致的定制 WebGL 镜头投影，并提供 Canvas 与图文列表兼容路径。
+主站使用 React 19、Vite 与 TypeScript。开场字形、人物首页、双空间导航、全景投影和玻璃详情沿用 Continuum 设计。向下滚动可体验取景、构图、排版习作、AI 实验、七件作品与合作邀约。
 
 项目已统一到 `G:\zuopingji\Portfolio\`：这里就是 Git 仓库和 npm 工作目录，不再进入 `Editorial Vanguard/code/`。主站、独立实验、历史参考、创作工程和验收资料的归属及备份恢复见 [目录说明](docs/PROJECT_STRUCTURE.md)。
 
@@ -25,6 +25,13 @@ npm run preview
 
 Windows 与 macOS 使用相同的 npm 命令，主站不再依赖 Python 构建。
 
+## 浏览路径
+
+- 首页向下滚动，或用 MENU 选择章节。可用 `#profile`、`#method`、`#archive`、`#ai`、`#layers`、`#world`、`#evidence`、`#footer` 打开对应章节。
+- 人工智能一章用同一张原始走廊照片串联节点调光、五层拆解和单图空间。图像处理、透视投影与点云在浏览器本地运行，无远端模型或上传请求。
+- 切换到「作品」或进入 `#works`。桌面拖动探索全景，手机横拖或长按后平移。左下角切换到「折页」，两种视图共用分类。点击画面查看完整长图，四段进度条能跳到相应切片。左右键切换作品，Esc 关闭。
+- 在全景向下滚动、按 PageDown 或点击「滚动影像 β」进入播放器。首帧向上滚动、下拉或点击左上角返回原位。影像菜单可以选片，六段 DEMO 均由封面制作。
+
 ## 编辑与代码同步
 
 远程仓库为 `https://github.com/zhr0210/portfolio`，当前协作分支为 `master`。每次完成修改并验证后，提交相关文件并推送到 GitHub；开始编辑前先检查远程更新。后续编辑遵循根目录 `AGENTS.md` 的同步规则。
@@ -36,7 +43,7 @@ Windows 与 macOS 使用相同的 npm 命令，主站不再依赖 Python 构建�
 - `src/config/site.ts`：中文注释的调参入口，控制字号、间距、动效、长图阅读、镜头和渲染质量；详见 [调参说明](docs/CUSTOMIZATION.md)。
 - `src/data/projects.js`、`profile.js`：作品、分类、介绍、联系方式与简历地址。
 - `src/components/`：React 界面。`src/hooks/`：页面切换与全景生命周期。
-- `src/features/continuum/`：滚动叙事；`gallery/`：镜头投影与 WebGL / Canvas 渲染；`detail/`：玻璃色场与长图自动阅读。
+- `src/features/continuum/` 管理滚动叙事和 AI 实验。`gallery/` 包含 WebGL、Canvas 与折页。`detail/` 管理玻璃色场和长图阅读。`reel/` 管理滚动转场与影像播放。
 - `src/legacy.css`、`dual-space.css`、`continuum.css`：现有设计的样式与响应式规则；保持它们的加载顺序。
 - `public/`：完整作品和预览素材。`index.html`：入口。
 
@@ -54,7 +61,7 @@ TypeScript 严格检查新增入口、调参文件和全景生命周期。继承
 
 `archive/continuum-5-build/` 保存已退休的 Python 打包器、模块表、页面模板和重复 React 运行时，供追溯使用；它们不参与构建。原始可运行源码在 Git 提交 `145625d`，完整迁移前副本在 `G:\zuopingji\Portfolio-before-vite-20260930`。
 
-`experiments/ai-video/` 保存纵向视频展示实验及必要素材：实拍采用两侧相机，AI 采用参考图汇聚、字符计算与去噪成像，完整动画随滚动可逆展示。启动和调参方式见其中的 README。它独立于主站，也不会复制到 `dist/`。
+`experiments/ai-video/` 保留独立入口、工具与素材记录。播放器位于 `src/features/reel/`，必需的媒体位于 `public/reel/`。主站和实验分别构建。主站在全景下滚时按需加载播放器，静态部署需包含 `dist/reel/`。
 
 视频实验运行 `npm run dev:video`（4184）；独立构建为 `npm run build:video`，输出 `dist-experiments/`。Three.js 用于实验中的相机／Pocket 滚动动画和 AI 生成画面，主站没有引入它。原 Blender 文件不作为网页资源或 Git 素材上传。
 

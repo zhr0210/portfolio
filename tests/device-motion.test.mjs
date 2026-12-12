@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AnimationClip, AnimationMixer, Group, LoopOnce, NumberKeyframeTrack } from 'three';
-import { devicePose, deviceProjection, deviceTime } from '../experiments/ai-video/device-motion.js';
-import { sampleDeviceTimeline } from '../experiments/ai-video/device-layer.js';
-import { reelConfig } from '../experiments/ai-video/video-reel.config.js';
+import { devicePose, deviceProjection, deviceTime } from '../src/features/reel/device-motion.js';
+import { sampleDeviceTimeline } from '../src/features/reel/device-layer.js';
+import { reelConfig } from '../src/features/reel/video-reel.config.js';
 
 const geometry = (W, H, mobile = false) => ({ W, H, mobile, frame: { h: H * 0.4 } });
 

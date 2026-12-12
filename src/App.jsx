@@ -5,7 +5,7 @@ import Hero from './components/Hero.jsx';
 import Panorama from './components/Panorama.jsx';
 import Continuum from './components/Continuum.jsx';
 import { SpaceDock } from './components/SpaceDock.jsx';
-import { CLOCK } from './features/continuum/scene.jsx';
+import { CLOCK } from './features/continuum/timeline';
 import { ContactDialog, ResumeDialog } from './components/Dialogs.jsx';
 import { useSequence } from './hooks/useSequence.js';
 function App() {

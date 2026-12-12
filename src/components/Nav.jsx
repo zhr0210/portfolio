@@ -9,6 +9,7 @@ function Nav({ active, space = 'about', view = 'sphere' }) {
   const canOpen = () =>
     !window.__INTRO_ACTIVE__ &&
     !document.body.dataset.overlayOpen &&
+    !document.body.dataset.film &&
     !document.body.dataset.spaceSwitching;
   const show = () => {
     clearTimeout(timer.current);
@@ -51,7 +52,7 @@ function Nav({ active, space = 'about', view = 'sphere' }) {
     space === 'works'
       ? view === 'list'
         ? {
-            label: '商业案例',
+            label: '折页',
             en: 'WORK INDEX',
           }
         : {
@@ -60,7 +61,7 @@ function Nav({ active, space = 'about', view = 'sphere' }) {
           }
       : CHAPTERS.find((c) => c.id === active) || CHAPTERS[0];
   const links = CHAPTERS.filter((c) =>
-    ['profile', 'method', 'archive', 'evidence', 'footer'].includes(c.id),
+    ['profile', 'method', 'archive', 'ai', 'evidence', 'footer'].includes(c.id),
   );
   return (
     <nav className={'site-nav'} aria-label={'页内导航'}>
@@ -87,7 +88,7 @@ function Nav({ active, space = 'about', view = 'sphere' }) {
               <button
                 key={ch.id}
                 style={{
-                  '--item-order': 4 - i,
+                  '--item-order': links.length - 1 - i,
                 }}
                 tabIndex={open ? 0 : -1}
                 aria-current={space === 'about' && active === ch.id ? 'location' : undefined}

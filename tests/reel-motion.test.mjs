@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reelConfig, filmCrop } from '../experiments/ai-video/video-reel.config.js';
-import { reelLayout, scenePose, sceneInView } from '../experiments/ai-video/reel-motion.js';
+import { reelConfig, filmCrop } from '../src/features/reel/video-reel.config.js';
+import { reelLayout, scenePose, sceneInView } from '../src/features/reel/reel-motion.js';
 
 for (const [W, H] of [
   [2048, 1152],

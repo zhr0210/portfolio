@@ -8,7 +8,7 @@ from pathlib import Path
 
 import imageio_ffmpeg
 
-assets = Path(__file__).resolve().parents[1] / 'assets'
+assets = Path(__file__).resolve().parents[3] / 'public' / 'reel'
 source = assets / 'vertical-film-sheet.jpg'
 ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 names = ['atonement-live', 'light-live', 'space-live', 'atonement-ai', 'texture-ai', 'echo-ai']
@@ -26,7 +26,7 @@ for index, name in enumerate(names):
         '-crf', '25', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(target)], check=True)
     records.append({'asset': target.name, 'work': name, 'bytes': target.stat().st_size,
         'sha256': hashlib.sha256(target.read_bytes()).hexdigest(), 'filter': filters})
-(assets / 'demo-films.metadata.json').write_text(json.dumps({
+(Path(__file__).resolve().parents[1] / 'assets' / 'demo-films.metadata.json').write_text(json.dumps({
     'kind': 'animated-cover-preview', 'realFootage': False, 'modelInference': False,
     'source': source.name, 'sourceSha256': hashlib.sha256(source.read_bytes()).hexdigest(),
     'crop': [843, 500, 2196, 1184], 'durationSeconds': 8, 'fps': 30, 'frames': 240,

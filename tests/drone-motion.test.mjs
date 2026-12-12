@@ -4,8 +4,8 @@ import {
   createDroneDrive,
   createDroneMotion,
   springStep,
-} from '../experiments/ai-video/drone-motion.js';
-import { reelConfig } from '../experiments/ai-video/video-reel.config.js';
+} from '../src/features/reel/drone-motion.js';
+import { reelConfig } from '../src/features/reel/video-reel.config.js';
 
 const config = reelConfig.drone;
 const calm = { ...config, hover: { ...config.hover, horizontal: 0, vertical: 0, tilt: 0, yaw: 0 } };

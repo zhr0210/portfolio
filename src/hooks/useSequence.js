@@ -1,11 +1,11 @@
 import { gsap } from 'gsap';
 import { siteConfig } from '../config/site';
 import React from 'react';
-import { CLOCK, CHAPTERS as CONTINUUM_CHAPTERS } from '../features/continuum/scene.jsx';
+import { CLOCK, chapterAt, CHAPTERS as CONTINUUM_CHAPTERS } from '../features/continuum/timeline';
 const CHAPTERS = CONTINUUM_CHAPTERS.map(([id, label, en], at) => ({
   id,
   label,
-  short: label.slice(0, 2),
+  short: id === 'ai' ? 'AI' : label.slice(0, 2),
   en,
   at,
 })).concat([
@@ -14,7 +14,7 @@ const CHAPTERS = CONTINUUM_CHAPTERS.map(([id, label, en], at) => ({
     label: '作品全景',
     short: '作品',
     en: 'SELECTED WORKS',
-    at: 6,
+    at: CONTINUUM_CHAPTERS.length,
   },
 ]);
 const MOTION = siteConfig.motion;
@@ -38,8 +38,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
     const body = document.body,
       about = document.getElementById('about-space'),
       works = document.getElementById('works-space');
-    const heroRun = document.getElementById('about-hero-run'),
-      stage = document.getElementById('global-canvas');
+
     const orb = document.getElementById('hero-light-orb'),
       curtain = document.getElementById('space-curtain');
     const initialHash = location.hash;
@@ -52,12 +51,12 @@ function useSequence({ reduced, onChapter, onSpace }) {
       transition = null,
       bootAt = 0,
       booting = false;
-    let saved = {
-        about: 0,
-        sphere: 0,
-        list: 0,
-      },
-      initialized = false,
+    const saved = {
+      about: 0,
+      sphere: 0,
+      list: 0,
+    };
+    let initialized = false,
       pendingProject = null,
       wasHidden = false;
     const cleanups = [],
@@ -109,30 +108,9 @@ function useSequence({ reduced, onChapter, onSpace }) {
     }
     function updateAbout() {
       const p = window.__CONTINUUM__?.getState().progress || 0;
-      const id =
-        p < 0.087
-          ? 'hero'
-          : p < 0.25
-            ? 'profile'
-            : p < 0.5
-              ? 'method'
-              : p < 0.7
-                ? 'archive'
-                : p < 0.87
-                  ? 'evidence'
-                  : 'footer';
+      const id = chapterAt(p);
       announce(id);
-      body.dataset.atHero = String(p < 0.087);
-    }
-    function reveal() {
-      const current = space === 'about' ? about : works;
-      for (const el of current.querySelectorAll('[data-scroll-reveal]')) {
-        const r = el.getBoundingClientRect(),
-          v = options.current.reduced
-            ? 1
-            : clamp((innerHeight * 0.99 - r.top) / (innerHeight * 0.32));
-        el.style.setProperty('--reveal', String(v));
-      }
+      body.dataset.atHero = String(id === 'hero');
     }
     function targetScroll(id, instant = false) {
       if (!id) return;
@@ -282,7 +260,6 @@ function useSequence({ reduced, onChapter, onSpace }) {
           request();
         } else booting = false;
       }
-      reveal();
     }
     function request() {
       if (!dead && !raf) raf = requestAnimationFrame(tick);
@@ -300,7 +277,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
         if (d.reset) window.dispatchEvent(new Event('works-reset-view'));
         switchTo('works', 'works', !!d.instant);
       } else if (id === 'about') switchTo('about');
-      else if (CHAPTERS.some((c) => c.id === id)) {
+      else if (Object.hasOwn(CLOCK, id)) {
         if (space === 'about') targetScroll(id, !!d.instant);
         else switchTo('about', id, !!d.instant);
       }
@@ -419,7 +396,9 @@ function useSequence({ reduced, onChapter, onSpace }) {
     listen(window, 'intro-complete', () => {
       initialized = true;
       request();
-      if (initialHash === '#works') setTimeout(() => switchTo('works'), 220);
+      const anchor = initialHash.slice(1);
+      if (anchor === 'works' || Object.hasOwn(CLOCK, anchor))
+        navigate({ detail: { id: anchor, instant: true } });
     });
     listen(window, 'hashchange', () => {
       if (!initialized || window.__INTRO_ACTIVE__) return;

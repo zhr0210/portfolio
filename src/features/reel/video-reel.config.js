@@ -1,3 +1,4 @@
+import { reelAsset } from './media.js';
 // 在这里修改作品、标题、参数和滑动行程。真实视频填写 video 路径。
 export const reelConfig = {
   wheelTravel: 1575,
@@ -134,7 +135,7 @@ export const reelConfig = {
 
 // 用原始参考图作为共享图集，CSS 裁切，不改动用户原图。
 export const sheet = {
-  src: new URL('./assets/vertical-film-sheet.jpg', import.meta.url).href,
+  src: reelAsset('vertical-film-sheet.jpg'),
   width: 3882,
   height: 2183,
 };
@@ -151,7 +152,7 @@ export const reelWorks = [
     eyebrow: 'LIVE ACTION / 01',
     parameters: ['SONY A7M4', 'S-Log3 · S-Gamut3.Cine', 'DEMO / 预览片'],
     demo: true,
-    video: new URL('./assets/demo-atonement-live.mp4', import.meta.url).href,
+    video: reelAsset('demo-atonement-live.mp4'),
   },
   {
     id: 'light-live',
@@ -160,7 +161,7 @@ export const reelWorks = [
     eyebrow: 'LIVE ACTION / 02',
     parameters: ['DEMO FILM', '实拍展示占位 · 待替换影片'],
     demo: true,
-    video: new URL('./assets/demo-light-live.mp4', import.meta.url).href,
+    video: reelAsset('demo-light-live.mp4'),
   },
   {
     id: 'space-live',
@@ -169,7 +170,7 @@ export const reelWorks = [
     eyebrow: 'LIVE ACTION / 03',
     parameters: ['DEMO FILM', '实拍展示占位 · 待替换影片'],
     demo: true,
-    video: new URL('./assets/demo-space-live.mp4', import.meta.url).href,
+    video: reelAsset('demo-space-live.mp4'),
   },
   {
     id: 'atonement-ai',
@@ -178,12 +179,12 @@ export const reelWorks = [
     eyebrow: 'AI FILM / 01',
     parameters: ['IMAGE TO VIDEO', '参考画面 · AI 创作', 'DEMO / 预览片'],
     demo: true,
-    video: new URL('./assets/demo-atonement-ai.mp4', import.meta.url).href,
+    video: reelAsset('demo-atonement-ai.mp4'),
     // 13 张生图加原封面共 14 个关键状态：锐利无序碎纹理逐步形成精细材质。
     // 光流对齐并保留纹理能量，补成 0–50 共 51 帧；原图高频只在 48–50 步恢复。
     // 原封面作为最后一帧，载入其他本地视频时自动改用封面求解器。
     generationSequence: {
-      atlas: new URL('./assets/atonement-generation-50-v4.png', import.meta.url).href,
+      atlas: reelAsset('atonement-generation-50-v4.png'),
       columns: 8,
       rows: 7,
       steps: Array.from({ length: 51 }, (_, i) => i),
@@ -200,7 +201,7 @@ export const reelWorks = [
     eyebrow: 'AI FILM / 02',
     parameters: ['DEMO FILM', 'AI 展示占位 · 待替换影片'],
     demo: true,
-    video: new URL('./assets/demo-texture-ai.mp4', import.meta.url).href,
+    video: reelAsset('demo-texture-ai.mp4'),
   },
   {
     id: 'echo-ai',
@@ -210,7 +211,7 @@ export const reelWorks = [
     eyebrow: 'AI FILM / 03',
     parameters: ['DEMO FILM', 'AI 展示占位 · 待替换影片'],
     demo: true,
-    video: new URL('./assets/demo-echo-ai.mp4', import.meta.url).href,
+    video: reelAsset('demo-echo-ai.mp4'),
   },
 ];
 

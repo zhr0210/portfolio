@@ -6,6 +6,7 @@ import Icon from './Icon.jsx';
 import { asset } from '../lib/assets.js';
 import { frames } from '../data/projects.js';
 import { GradientField } from '../features/detail/GradientField.js';
+import { ReadingTrack } from '../features/detail/ReadingTrack';
 import { AutoReader } from '../features/detail/AutoReader.js';
 /** Real media dimensions, not viewport aspect ratio, choose the detail composition. */
 function describeMedia(project, dimensions) {
@@ -24,7 +25,15 @@ function describeMedia(project, dimensions) {
     source: asset(project.video || project.image || project.src || project.cover),
   };
 }
-function WorkPreview({ selection, onClose, onProject, available, reduced = false }) {
+function WorkPreview({
+  selection,
+  onClose,
+  onProject,
+  available,
+  autoPaused,
+  onPause,
+  reduced = false,
+}) {
   const { project } = selection,
     frame = selection.frame || {
       offset: 0,
@@ -34,8 +43,7 @@ function WorkPreview({ selection, onClose, onProject, available, reduced = false
     [failed, setFailed] = React.useState(false),
     [loaded, setLoaded] = React.useState(false),
     [leaving, setLeaving] = React.useState(false),
-    [canScrollDown, setCanScrollDown] = React.useState(false),
-    [autoPaused, setAutoPaused] = React.useState(false);
+    [canScrollDown, setCanScrollDown] = React.useState(false);
   const m = describeMedia(project, dimensions),
     image = React.useRef(null),
     reader = React.useRef(null),
@@ -139,11 +147,8 @@ function WorkPreview({ selection, onClose, onProject, available, reduced = false
     };
   }, [loaded, failed, m.long, reduced, project.id, checkScroll]);
   const toggleAuto = () => {
-    setAutoPaused((v) => {
-      const next = !v;
-      autoReader.current?.setPaused(next);
-      return next;
-    });
+    autoReader.current?.setPaused(!autoPaused);
+    onPause(!autoPaused);
   };
   React.useEffect(() => {
     if (!loaded || !m.long || !reader.current) return;
@@ -194,7 +199,7 @@ function WorkPreview({ selection, onClose, onProject, available, reduced = false
       onError={() => setFailed(true)}
     />
   );
-  const date = project.date || project.year || '—';
+  const date = project.date || project.year;
   const information = (
     <aside className={'artwork-information'}>
       <div className={'artwork-info-top'}>
@@ -223,13 +228,24 @@ function WorkPreview({ selection, onClose, onProject, available, reduced = false
       <div className={'artwork-info-bottom'}>
         <div className={'artwork-meta'}>
           <span>{project.format || (m.video ? '影像作品' : '视觉设计')}</span>
-          <time
-            dateTime={date === '—' ? undefined : String(date)}
-            title={date === '—' ? '尚未填写创作日期' : undefined}
-          >
-            {date}
-          </time>
+          {date ? (
+            <time dateTime={String(date)}>{date}</time>
+          ) : (
+            dimensions && (
+              <span>
+                {dimensions.width} × {dimensions.height} px
+              </span>
+            )
+          )}
         </div>
+        {m.long && loaded && !failed && (
+          <ReadingTrack
+            reader={reader}
+            projectId={project.id}
+            reduced={reduced}
+            interrupt={() => autoReader.current?.interrupt()}
+          />
+        )}
         <div className={'artwork-actions'}>
           <button
             aria-label={'上一个作品'}
@@ -293,6 +309,13 @@ function WorkPreview({ selection, onClose, onProject, available, reduced = false
         ref={panel}
         className={classes}
         role={'dialog'}
+        onKeyDown={(e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey || m.video) return;
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            browse(e.key === 'ArrowLeft' ? -1 : 1);
+          }
+        }}
         aria-modal={'true'}
         aria-labelledby={titleId}
         tabIndex={-1}

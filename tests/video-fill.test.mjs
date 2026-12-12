@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVideoFill, drawMirroredCover } from '../experiments/ai-video/video-fill.js';
+import { createVideoFill, drawMirroredCover } from '../src/features/reel/video-fill.js';
 
 function fixture() {
   const video = new EventTarget();
