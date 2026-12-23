@@ -1,9 +1,9 @@
 import { createRoot } from 'react-dom/client';
-import App from './App.jsx';
+import '@fontsource-variable/archivo/wdth.css';
+import './hero.css';
+import './site.css';
 import { applySiteConfig } from './config/site';
-import './legacy.css';
-import './dual-space.css';
-import './continuum.css';
+import App from './App.jsx';
 
 applySiteConfig();
 const root = document.getElementById('root');

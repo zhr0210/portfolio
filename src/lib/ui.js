@@ -21,59 +21,6 @@ function useScrollLock(active = true) {
   }, [active]);
 }
 export { useScrollLock };
-function useDialogFocus(onClose) {
-  const ref = React.useRef(null);
-  React.useEffect(() => {
-    const last = document.activeElement;
-    const getNodes = () =>
-      [
-        ...(ref.current?.querySelectorAll(
-          'button:not(:disabled), a[href], input, select, textarea, [tabindex="0"]',
-        ) || []),
-      ].filter((n) => n.getClientRects().length);
-    const timer = setTimeout(
-      () =>
-        getNodes()[0]?.focus({
-          preventScroll: true,
-        }),
-      40,
-    );
-    const handleKey = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-      if (e.key !== 'Tab') return;
-      const nodes = getNodes();
-      if (!nodes.length) {
-        e.preventDefault();
-        return;
-      }
-      const first = nodes[0],
-        final = nodes[nodes.length - 1];
-      if (
-        e.shiftKey &&
-        (document.activeElement === first || !ref.current?.contains(document.activeElement))
-      ) {
-        e.preventDefault();
-        final.focus();
-      } else if (!e.shiftKey && document.activeElement === final) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('keydown', handleKey);
-      last?.focus?.({
-        preventScroll: true,
-      });
-    };
-  }, [onClose]);
-  return ref;
-}
-export { useDialogFocus };
 function downloadText(name, text) {
   const url = URL.createObjectURL(
     new Blob(['\uFEFF' + text], {

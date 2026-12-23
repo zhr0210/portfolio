@@ -1,22 +1,13 @@
 import { gsap } from 'gsap';
 import { siteConfig } from '../config/site';
 import React from 'react';
-import { isScene, CHAPTERS as CONTINUUM_CHAPTERS } from '../features/continuum/timeline';
-const CHAPTERS = CONTINUUM_CHAPTERS.map(([id, label, en], at) => ({
-  id,
-  label,
-  short: id === 'ai' ? 'AI' : label.slice(0, 2),
-  en,
-  at,
-})).concat([
-  {
-    id: 'works',
-    label: '作品全景',
-    short: '作品',
-    en: 'SELECTED WORKS',
-    at: CONTINUUM_CHAPTERS.length,
-  },
-]);
+import { sceneFor, CHAPTERS as STORY } from '../features/movable/score';
+import { drawWipe } from '../lib/wipe';
+/** @type {{ id: string; label: string; en: string }[]} */
+const CHAPTERS = [
+  ...STORY.map(([id, label, en]) => ({ id, label, en })),
+  { id: 'works', label: '作品全景', en: 'Panorama' },
+];
 const MOTION = siteConfig.motion;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => {
@@ -107,7 +98,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
       orb.style.setProperty('--orb-strength', '.66');
     }
     function updateAbout() {
-      const id = window.__CONTINUUM__?.getState().chapter || 'hero';
+      const id = window.__STORY__?.getState().chapter || 'hero';
       announce(id);
       body.dataset.atHero = String(id === 'hero');
     }
@@ -120,18 +111,13 @@ function useSequence({ reduced, onChapter, onSpace }) {
         });
         return;
       }
-      window.__CONTINUUM__?.go(id, instant);
+      window.__STORY__?.go(id, instant);
     }
     function finishSwitch(t) {
       t.tween?.kill();
       transition = null;
       delete body.dataset.spaceSwitching;
-      curtain.style.opacity = '0';
       curtain.style.visibility = 'hidden';
-      about.style.opacity = '';
-      about.style.filter = '';
-      works.style.opacity = '';
-      works.style.filter = '';
       if (t.section) targetScroll(t.section, t.instant);
       if (pendingProject) {
         const hit = pendingProject;
@@ -155,7 +141,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
         request();
         return;
       }
-      if (space === 'about') saved.about = window.__CONTINUUM__?.getState().progress ?? 0;
+      if (space === 'about') saved.about = window.__STORY__?.getState().scroll ?? 0;
       else saved[view] = scrollY;
       transition = {
         from: space,
@@ -217,18 +203,8 @@ function useSequence({ reduced, onChapter, onSpace }) {
       if (transition) {
         const t = transition,
           p = t.progress;
-        curtain.style.opacity = String(Math.sin(p * Math.PI) * 0.8);
-        const out = t.from === 'about' ? about : works,
-          into = t.to === 'about' ? about : works;
-        if (!t.swapped) {
-          out.style.opacity = String(1 - smooth(0, 0.48, p));
-          out.style.filter = `blur(${smooth(0, 0.48, p) * 5}px)`;
-        }
-        if (p >= 0.48 && !t.swapped) commit(t);
-        if (t.swapped) {
-          into.style.opacity = String(smooth(0.48, 1, p));
-          into.style.filter = `blur(${(1 - smooth(0.48, 1, p)) * 5}px)`;
-        }
+        drawWipe(curtain, p, options.current.reduced);
+        if (p >= 0.5 && !t.swapped) commit(t);
         if (p >= 1) finishSwitch(t);
         else request();
       }
@@ -277,7 +253,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
         if (d.reset) window.dispatchEvent(new Event('works-reset-view'));
         switchTo('works', 'works', !!d.instant);
       } else if (id === 'about') switchTo('about');
-      else if (isScene(id)) {
+      else if (sceneFor(id)) {
         if (space === 'about') targetScroll(id, !!d.instant);
         else switchTo('about', id, !!d.instant);
       }
@@ -363,7 +339,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
       )
         e.preventDefault();
     });
-    listen(window, 'continuum-progress', () => {
+    listen(window, 'story-scene', () => {
       if (space === 'about') updateAbout();
     });
     listen(
@@ -397,7 +373,7 @@ function useSequence({ reduced, onChapter, onSpace }) {
       initialized = true;
       request();
       const anchor = initialHash.slice(1);
-      if (anchor === 'works' || isScene(anchor))
+      if (anchor === 'works' || sceneFor(anchor))
         navigate({ detail: { id: anchor, instant: true } });
     });
     listen(window, 'hashchange', () => {

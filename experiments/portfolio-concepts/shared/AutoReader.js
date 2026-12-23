@@ -1,4 +1,14 @@
-import { siteConfig } from '../../config/site';
+// 选稿原型的自动阅读参数，独立于主站配置。
+const siteConfig = {
+  reader: {
+    speed: 14,
+    startDelay: 1500,
+    resumeDelay: 3000,
+    bottomHold: 1000,
+    returnDuration: 850,
+    topHold: 1000,
+  },
+};
 /** Slow longform reading with a floating-point clock and a real cover crossfade.
  * Input always wins. Hidden/unfocused pages and explicit pause stop the RAF loop.
  * The original artwork stays opaque while its cover dissolves over the last frame.

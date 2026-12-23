@@ -3,7 +3,7 @@ import { profile } from '../../src/data/profile.js';
 import { projects } from '../../src/data/projects.js';
 import { asset } from '../../src/lib/assets.js';
 import { copyText } from '../../src/lib/ui.js';
-import { AutoReader } from '../../src/features/detail/AutoReader.js';
+import { AutoReader } from './shared/AutoReader.js';
 import { Photograph } from './Work';
 import { Arrow, num, slices, Stepper, type WorkProps, type Variant } from './common';
 import './reading.css';

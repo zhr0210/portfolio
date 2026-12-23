@@ -1,0 +1,23 @@
+/* 选稿原型沿用旧版主站的参数；主站重构后不再提供，固定在这里。 */
+:root {
+  --film-travel: 62dvh;
+  --take-heading: min(18.2vw, 29svh);
+  --take-heading-phone: 21vw;
+  --take-text: clamp(14px, 1.1vw, 21px);
+  --take-text-phone: clamp(13px, 3.6vw, 17px);
+  --take-gap: 134svh;
+  --design-detail-title-compact: 23px;
+  --design-detail-body-compact: 10px;
+  --design-detail-body-weight: 400;
+  --design-detail-body-tracking: 0.025em;
+  --design-detail-body-color: #f1eeebd6;
+  --design-detail-gap: 24px;
+  --design-detail-padding: 20px;
+  --design-detail-close: 250ms;
+  --design-detail-title: clamp(24px, 2.2vw, 32px);
+  --design-detail-title-mobile: 25px;
+  --design-detail-body: 12px;
+  --design-detail-body-mobile: 11px;
+  --design-detail-line-height: 1.95;
+  --design-detail-radius: 36px;
+}

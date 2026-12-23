@@ -4,43 +4,25 @@
  */
 export const siteConfig = {
   typography: {
-    shotTitle: 'min(18.2vw, 29svh)',
-    shotTitleMobile: '21vw',
-    shotText: 'clamp(14px, 1.1vw, 21px)',
-    shotTextMobile: 'clamp(13px, 3.6vw, 17px)',
-    detailTitleCompact: '23px',
-    detailBodyCompact: '10px',
-    detailBodyWeight: 400,
-    detailBodyTracking: '.025em',
-    detailBodyColor: '#f1eeebd6',
-    detailTitle: 'clamp(24px,2.2vw,32px)',
-    detailTitleMobile: '25px',
-    detailBody: '12px',
-    detailBodyMobile: '11px',
-    detailLineHeight: 1.95,
+    display: 'clamp(46px, 7.6vw, 148px)', // 章节大标题
+    displayMobile: '13.2vw',
+    body: 'clamp(15px, 1.12vw, 19px)',
+    bodyMobile: '15px',
   },
   layout: {
-    shotDistance: 134, // 标准镜头间距，单位 svh
-    detailRadius: '36px',
-    detailGap: '24px',
-    detailPadding: '20px',
+    edge: '5vw', // 与英雄页文字左缘对齐
+    chapterDistance: 165, // 相邻章节的滚动距离，单位 svh
   },
   motion: {
     openingDuration: 7160,
-    cameraDamping: 106, // 胶片跟随滚轮的时间常数，单位毫秒
+    cameraDamping: 120, // 方块墙跟随滚轮的时间常数，单位毫秒
     filmDamping: 95, // 影像转场跟随滚动的时间常数
     filmTravel: 62, // 从全景到影像的滚动长度，单位 dvh
-    spaceDuration: 580, // 关于我 / 作品切换时长
+    spaceDuration: 900, // 关于我 / 作品切换时长
     screenBoot: 1550, // 全景作品显现时长
-    detailClose: 250,
   },
   reader: {
-    speed: 14, // 长图自动阅读速度，像素 / 秒
-    startDelay: 1500,
-    resumeDelay: 3000,
-    bottomHold: 1000,
-    returnDuration: 850,
-    topHold: 1000,
+    speed: 46, // 自动阅读速度，像素 / 秒
   },
   gallery: {
     lensCore: 0.26, // 中心清晰区域，须大于 0
@@ -63,28 +45,14 @@ export const siteConfig = {
 export function applySiteConfig(): void {
   const root = document.documentElement;
   const t = siteConfig.typography;
-  const variables: Record<string, string | number> = {
+  const variables: Record<string, string> = {
     '--film-travel': siteConfig.motion.filmTravel + 'dvh',
-    '--take-heading': t.shotTitle,
-    '--take-heading-phone': t.shotTitleMobile,
-    '--take-text': t.shotText,
-    '--take-text-phone': t.shotTextMobile,
-    '--design-detail-title-compact': t.detailTitleCompact,
-    '--design-detail-body-compact': t.detailBodyCompact,
-    '--design-detail-body-weight': t.detailBodyWeight,
-    '--design-detail-body-tracking': t.detailBodyTracking,
-    '--design-detail-body-color': t.detailBodyColor,
-    '--design-detail-gap': siteConfig.layout.detailGap,
-    '--design-detail-padding': siteConfig.layout.detailPadding,
-    '--design-detail-close': `${siteConfig.motion.detailClose}ms`,
-    '--design-detail-title': t.detailTitle,
-    '--design-detail-title-mobile': t.detailTitleMobile,
-    '--design-detail-body': t.detailBody,
-    '--design-detail-body-mobile': t.detailBodyMobile,
-    '--design-detail-line-height': t.detailLineHeight,
-    '--take-gap': siteConfig.layout.shotDistance + 'svh',
-    '--design-detail-radius': siteConfig.layout.detailRadius,
+    '--display-wide': t.display,
+    '--display-phone': t.displayMobile,
+    '--body-wide': t.body,
+    '--body-phone': t.bodyMobile,
+    '--edge-wide': siteConfig.layout.edge,
+    '--take-gap': siteConfig.layout.chapterDistance + 'svh',
   };
-  for (const [name, value] of Object.entries(variables))
-    root.style.setProperty(name, String(value));
+  for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
 }

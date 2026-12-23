@@ -1,6 +1,6 @@
-# Kilian Zhou · Continuum 5.1
+# Kilian Zhou · 活字墙 6.0
 
-主站使用 React 19、Vite 与 TypeScript。开场字形、人物首页、双空间导航、全景投影和玻璃详情沿用 Continuum 设计。首页向下滚动时，镜头穿过光圈和山脊，一幅画面拉远成胶片，卷成立体字带，再展开为图像实验。最后，七件作品的 28 张切片围成一道光圈。
+主站使用 React 19、Vite 与 TypeScript。开场动画、英雄页和作品全景保留，其余页面围绕同一个对象展开：一面由方块组成的墙。英雄页碎成方块后，方块依次成为人像浮雕、两个镜头、一个词、一条走廊、七座长图碑，最后空出一格留给来访者。桌面 8,064 块，手机 3,696 块，从头到尾不增不减。
 
 项目已统一到 `G:\zuopingji\Portfolio\`：这里就是 Git 仓库和 npm 工作目录，不再进入 `Editorial Vanguard/code/`。主站、独立实验、历史参考、创作工程和验收资料的归属及备份恢复见 [目录说明](docs/PROJECT_STRUCTURE.md)。
 
@@ -27,12 +27,13 @@ Windows 与 macOS 使用相同的 npm 命令，主站不再依赖 Python 构建�
 
 ## 浏览路径
 
-- 首页向下滚动，或用 MENU 选择章节。可用 `#profile`、`#method`、`#archive`、`#ai`、`#layers`、`#world`、`#evidence`、`#footer` 打开对应章节。
-- 滚轮、触控和右侧进度尺共用一条双向路径。取景可以局部放大。剪辑支持六秒播放、逐帧拖动与调换顺序。字形实验可以拖动、暂停和切换 Sonic、Berlin 两种形态。
-- 「人工智能」用酒店走廊实景和预生成的叶片、植物长廊做同一组实验。密度和光线会同时改变合成画面、五张透明图层与透视点云。浏览器本地处理，无上传或在线推理。
-- 「精选作品」可以用滚轮、横拖和箭头换作品，点缩略图选择片段。点击正面的作品或「阅读长图」打开详情，关闭后回到原位置。继续滚动到「联系合作」可拟一封邀约。
-- 切换到「作品」或进入 `#works`。桌面拖动探索全景，手机横拖或长按后平移。左下角切换到「折页」，两种视图共用分类。点击画面查看完整长图，四段进度条能跳到相应切片。左右键切换作品，Esc 关闭。
-- 在全景向下滚动、按 PageDown 或点击「滚动影像 β」进入播放器。首帧向上滚动、下拉或点击左上角返回原位。影像菜单可以选片，六段 DEMO 均由封面制作。
+- 首页向下滚动，或用 MENU 选择章节。菜单里停在哪一项，身后的墙就走到哪一章。可用 `#profile`、`#method`、`#archive`、`#ai`、`#sorted`、`#evidence`、`#footer` 打开对应章节；旧地址 `#layers`、`#world` 指向 `#sorted`。
+- 滚轮、触控和顶部标尺共用一条双向路径，往回滚就原路返回。
+- 取景：指针就是灯。剪辑：拖动剪辑线，或用左右键移动。造字：输入最多八个字，墙会把它立起来。重排：走廊照片的方块按明暗重新排队，拼成另一张画面，可换三张。
+- 长图：继续滚动会读完每件作品，再转到下一座碑。点碑或「读完整长图」打开详情，右侧全长缩图可拖动定位，左右键换作品，Esc 关闭。
+- 联系：点墙上空出的一格，写一封合作邀约。内容只留在本页，不会发送。
+- 切换到「作品」或进入 `#works`。桌面拖动探索全景，手机横拖或长按后平移。左下角切换到「长图索引」，七张长图并排成条，指针左右选作品、上下扫完整张图。两种视图共用分类。
+- 在全景向下滚动、按 PageDown 或点击「滚动影像（测试版）」进入播放器。首帧向上滚动、下拉或点击左上角返回原位。影像菜单可以选片，六段 DEMO 均由封面制作。
 
 ## 编辑与代码同步
 
@@ -45,8 +46,9 @@ Windows 与 macOS 使用相同的 npm 命令，主站不再依赖 Python 构建�
 - `src/config/site.ts`：中文注释的调参入口，控制字号、间距、动效、长图阅读、镜头和渲染质量；详见 [调参说明](docs/CUSTOMIZATION.md)。
 - `src/data/projects.js`、`profile.js`：作品、分类、介绍、联系方式与简历地址。
 - `src/components/`：React 界面。`src/hooks/`：页面切换与全景生命周期。
-- `src/features/continuum/` 管理滚动叙事和 AI 实验。`gallery/` 包含 WebGL、Canvas 与折页。`detail/` 管理玻璃色场和长图阅读。`reel/` 管理滚动转场与影像播放。
-- `src/legacy.css`、`dual-space.css`、`continuum.css`：现有设计的样式与响应式规则；保持它们的加载顺序。
+- `src/features/movable/`：方块墙。`score.ts` 是总谱（每章的滚动位置），`grid.ts` 管理方块网格与重排，`shaders.ts` 写着全部姿态，`paint.ts` 准备贴图，`wall.ts` 绘制，`stage.ts` 把滚动、指针和文字接到墙上，`Story.tsx` 是前景内容。
+- `src/features/reader/`：长图详情。`gallery/`：全景渲染器与长图索引。`reel/`：滚动转场与影像播放。`src/lib/wipe.ts`：关于我 / 作品之间的方块幕。
+- `src/hero.css`：开场、英雄页与全景画布的原有样式。`src/site.css`：全站字体、色彩、导航、全景控件和子页面。
 - `public/`：完整作品和预览素材。`index.html`：入口。
 
 TypeScript 严格检查新增入口、调参文件和全景生命周期。继承的页面及渲染器已转换为 ES 模块和 JSX，目前仍是 JavaScript；后续可按模块补类型。
@@ -59,6 +61,8 @@ TypeScript 严格检查新增入口、调参文件和全景生命周期。继承
 
 ## 历史代码与实验
 
+`archive/continuum-film-20261223/` 保存上一版 Continuum 的胶片叙事、折页索引和玻璃详情源码，不参与构建。
+
 `archive/legacy-parameters/` 保留旧版详情页和作品列表原始配置。适用的字号、间距、阅读和拖动参数已适配到 `site.ts`，取值保持新版设计。旧滚筒及手风琴列表属于不同设计，其参数保留供后续参考。
 
 `archive/continuum-5-build/` 保存已退休的 Python 打包器、模块表、页面模板和重复 React 运行时，供追溯使用；它们不参与构建。原始可运行源码在 Git 提交 `145625d`，完整迁移前副本在 `G:\zuopingji\Portfolio-before-vite-20260930`。
@@ -69,7 +73,7 @@ TypeScript 严格检查新增入口、调参文件和全景生命周期。继承
 
 `experiments/cinematic-portfolio/` 是 AFTERIMAGE「余像」独立设计预览，保留原 Hero 与全景，重设五个叙事章节和附属界面。运行 `npm run dev:design`（4190），整站入口 `/`，单章入口 `/chapters.html?chapter=profile`。独立构建 `npm run build:design` 输出 `dist-design-preview/`，不并入主站 `dist/`，详见实验目录 README。
 
-[三版作品集选稿原型](experiments/portfolio-concepts/README.md) 保留了设计探索过程。运行 `npm run dev:concepts`（4194），在精选作品中按左右键切换折页、长镜与环场。主站采用了折页索引，长图详情沿用原有玻璃面板。原型仍可独立构建。
+[三版作品集选稿原型](experiments/portfolio-concepts/README.md) 保留了设计探索过程。运行 `npm run dev:concepts`（4194），在精选作品中按左右键切换折页、长镜与环场。原型沿用旧版样式，所需的旧样式和参数放在它自己的 `shared/` 中，仍可独立构建。
 
 `experiments/mavic-unfold/` 是基于用户提供 Mavic 3 模型的独立展开动画预览，参考 DJI 视频 3:45–3:55 的机械镜头。运行 `npm run dev:drone`（4193），独立构建 `npm run build:drone` 输出 `dist-mavic-preview/`。GLB 含 0–10 秒动画与相机；打包贴图的 Blender 工程保存在本机忽略目录 `working-files/drone-reference/Mavic-3-Unfold.blend`。详见实验目录 README。
 

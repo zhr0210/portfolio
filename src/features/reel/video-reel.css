@@ -6,7 +6,7 @@
   isolation: isolate;
   background: #000;
   color: #f3f3ef;
-  font-family: Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--sans, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif);
   touch-action: none;
   overscroll-behavior: contain;
   outline: none;
@@ -47,7 +47,7 @@
 .video-reel button:focus-visible,
 .video-reel a:focus-visible,
 .reel-upload:focus-within {
-  outline: 1px solid #a8b7ac;
+  outline: 2px solid #fff;
   outline-offset: 6px;
 }
 .reel-world,
@@ -83,7 +83,7 @@
   position: absolute;
   isolation: isolate;
   overflow: hidden;
-  background: #080d06;
+  background: #080808;
   will-change: transform;
   z-index: 3;
 }
@@ -156,17 +156,16 @@
 }
 .reel-title span {
   display: block;
-  font-size: 9px;
-  letter-spacing: 0.14em;
-  color: #8c9488;
-  margin-bottom: 12px;
+  font-size: 14px;
+  color: #b4b2ac;
+  margin-bottom: 10px;
 }
 .reel-title h1 {
   margin: 0;
   font-size: var(--title-size, 40px);
-  font-weight: 500;
-  line-height: 1.12;
-  letter-spacing: 0.025em;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
 }
 .reel-parameters {
   text-align: right;
@@ -216,8 +215,7 @@
   display: inline-block;
   width: 4px;
   height: 4px;
-  background: #b9c9b0;
-  border-radius: 50%;
+  background: #ecebe6;
   vertical-align: top;
   margin: 3px 0 0 9px;
   opacity: 0;
@@ -238,24 +236,21 @@
   max-height: calc(85dvh - 54px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #10130fed;
-  backdrop-filter: blur(16px);
-  border: 1px solid #b5c4ac22;
-  box-shadow: 0 15px 55px #0008;
+  background: #161615f5;
 }
 .reel-menu button,
 .reel-menu a,
 .reel-upload {
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1.5;
-  padding: 9px 0;
+  padding: 10px 0;
   text-align: left;
   white-space: nowrap;
 }
 .reel-work-links {
   display: grid;
-  border-top: 1px solid #d1ddc51a;
-  border-bottom: 1px solid #d1ddc51a;
+  border-top: 1px solid #ffffff24;
+  border-bottom: 1px solid #ffffff24;
   padding: 9px 0;
 }
 .reel-upload {
@@ -278,22 +273,19 @@
   align-items: center;
   justify-content: space-between;
   pointer-events: none;
-  font:
-    9px Consolas,
-    monospace;
-  letter-spacing: 0.13em;
-  color: #747d71;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #a5a39d;
 }
 .reel-scroll {
   display: flex;
   align-items: center;
-  gap: 16px;
-  font-size: 8px;
+  gap: 14px;
 }
 .reel-scroll i {
   height: 22px;
   width: 1px;
-  background: linear-gradient(#9da98e, transparent);
+  background: linear-gradient(#ecebe6, transparent);
 }
 .reel-message {
   position: absolute;
@@ -303,9 +295,9 @@
   z-index: 20;
   max-width: 85%;
   padding: 12px 18px;
-  background: #1b251af5;
-  border: 1px solid #b6cab42b;
-  font-size: 11px;
+  background: #ecebe6;
+  color: #0b0b0b;
+  font-size: 15px;
   line-height: 1.5;
   text-align: center;
   pointer-events: none;
@@ -319,20 +311,19 @@
   right: 4%;
   width: min(370px, 90%);
   padding: 25px;
-  background: #131810f5;
-  border: 1px solid #b6cab42b;
+  background: #161615f5;
   z-index: 21;
-  font-size: 12px;
-  line-height: 1.85;
+  font-size: 15px;
+  line-height: 1.75;
   cursor: auto;
 }
 .reel-info p {
   margin: 0 0 14px;
-  color: #bec7b7;
+  color: #c9c7c1;
 }
 .reel-info button {
   padding: 8px 0;
-  border-bottom: 1px solid #bec7b755;
+  border-bottom: 1px solid #ecebe666;
 }
 .scene-ai-film .video-reel {
   position: absolute;
@@ -356,25 +347,23 @@ body:has(.stage[data-chapter='aiFilm']) .progress-track {
     font-size: 20px !important;
   }
   .reel-title span {
-    font-size: 8px;
-    letter-spacing: 0.09em;
-    margin-bottom: 10px;
+    font-size: 13px;
+    margin-bottom: 8px;
   }
   .reel-title h1 {
     font-size: 27px;
   }
   .reel-parameters {
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.35;
   }
   .reel-footer {
     left: 6%;
     right: 6%;
     bottom: 22px;
-    font-size: 8px;
+    font-size: 12px;
   }
   .reel-scroll {
-    font-size: 7px;
     gap: 10px;
   }
   .reel-info {

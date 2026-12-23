@@ -3,7 +3,7 @@
   position: relative;
 }
 .works-run.is-list {
-  height: auto;
+  height: 100dvh;
 }
 .works-stage {
   position: sticky;
@@ -11,17 +11,11 @@
   isolation: isolate;
   overflow: hidden;
   height: 100dvh;
-  background: #060707;
-}
-.works-run.is-list .works-stage {
-  position: relative;
-  height: auto;
-  overflow: visible;
+  background: #000;
 }
 .works-run:not(.is-list) #scene-works {
   opacity: var(--film-field, 1);
-  transform: scale(var(--film-scale, 1));
-  transform-origin: center;
+  transform: translateY(calc(var(--film-lift, 0) * 1dvh));
 }
 .works-run:not(.is-list) .panorama-canvas {
   touch-action: pan-y pinch-zoom;
@@ -33,39 +27,27 @@
   align-items: center;
   gap: 10px;
   z-index: 14;
-  color: #eee;
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  color: var(--paper);
+  font: 600 15px/1 var(--sans);
 }
 .film-entry {
   left: 50%;
-  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 66px);
+  bottom: calc(max(26px, env(safe-area-inset-bottom)) + 62px);
   transform: translateX(-50%);
-  min-height: 38px;
-  padding: 0 17px;
-  background: #0a0b0cb8;
-  border: 1px solid #ebe9e335;
-  backdrop-filter: blur(15px);
-  border-radius: 40px;
-}
-.film-entry {
+  min-height: 44px;
+  padding: 0 16px;
+  white-space: nowrap;
+  text-shadow: 0 0 14px #000;
   opacity: var(--film-ui, 1);
 }
 .film-entry[inert] {
   pointer-events: none;
 }
-.film-entry sup,
-.film-exit small {
-  color: var(--ct-accent);
-  font:
-    11px/1.2 ui-monospace,
-    monospace;
-}
 .film-entry svg {
   transition: translate 0.3s;
 }
 .film-entry:hover svg {
-  translate: 0 3px;
+  translate: 0 4px;
 }
 .film-aperture,
 .film-zoom,
@@ -78,59 +60,59 @@
 .film-aperture {
   z-index: 12;
   overflow: hidden;
-  background: #050606;
+  background: #050505;
   opacity: var(--film-alpha);
-  clip-path: inset(calc(1% * var(--film-top)) calc(1% * var(--film-side)));
+  clip-path: var(--film-clip);
+}
+.film-aperture[inert] {
+  pointer-events: none;
 }
 .film-zoom {
   transform: scale(var(--film-zoom));
 }
+body[data-film='film'] .film-zoom {
+  transform: none;
+}
 .film-load {
   display: grid;
   place-items: center;
-  color: var(--ct-paper);
-  font-size: 14px;
+  font-size: 16px;
   animation: film-wait 0.3s 0.35s both;
 }
 @keyframes film-wait {
   from {
     opacity: 0;
   }
-  to {
-    opacity: 1;
-  }
-}
-.film-host .reel-header {
-  top: 29px;
-  right: 4.8vw;
-}
-.film-host .reel-menu-toggle {
-  font-size: 18px !important;
-  letter-spacing: 0.02em;
-  font-weight: 600 !important;
 }
 .film-exit {
-  top: 25px;
-  left: 4.8vw;
-  min-height: 46px;
+  top: 22px;
+  left: var(--edge);
+  min-height: 44px;
 }
 .film-exit svg {
   rotate: 180deg;
 }
-.film-exit small {
-  border-left: 1px solid #ffffff36;
-  padding-left: 12px;
+.film-host .reel-header {
+  top: 25px;
+  right: var(--edge);
 }
-body[data-film] .portfolio-app :is(.site-nav, .space-dock-wrap, .flow-edge-diffusion),
-body[data-film] .flow-panorama-controls {
+.film-host .reel-menu-toggle {
+  font: 700 18px/1 var(--sans) !important;
+  letter-spacing: -0.01em;
+}
+/* 首帧时把向上的滚动交还给页面。 */
+.film-host .video-reel {
+  overscroll-behavior-y: auto;
+}
+body[data-film] :is(.site-nav, .space-dock, .flow-edge-diffusion, .flow-panorama-controls) {
   opacity: var(--film-ui, 0) !important;
   pointer-events: none !important;
   transition: none !important;
 }
-body[data-film] :is(.flow-panorama-controls, .site-nav, .space-dock-wrap) * {
+body[data-film] :is(.site-nav, .space-dock, .flow-panorama-controls) * {
   pointer-events: none !important;
 }
-body[data-film='film'] :is(.flow-panorama-controls, .site-nav, .space-dock-wrap) {
+body[data-film='film'] :is(.site-nav, .space-dock, .flow-panorama-controls) {
   visibility: hidden !important;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -138,41 +120,19 @@ body[data-film='film'] :is(.flow-panorama-controls, .site-nav, .space-dock-wrap)
     animation: none;
   }
 }
-body[data-film='film'] .film-zoom {
-  transform: none;
-}
 @media (max-width: 767px) {
-  .film-entry {
-    font-size: 11px;
-    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 56px);
-    padding-inline: 13px;
-    min-height: 34px;
-  }
   .film-exit {
-    top: 16px;
-    left: 6vw;
-    font-size: 12px;
+    top: 12px;
   }
   .film-host .reel-header {
-    top: 20px;
-    right: 6vw;
-  }
-  .film-host .reel-menu-toggle {
-    font-size: 16px !important;
+    top: 15px;
   }
 }
 @media (max-height: 520px) and (min-width: 600px) {
   .film-entry {
-    bottom: 24px;
+    bottom: 26px;
     left: auto;
-    right: calc(4vw + 88px);
+    right: calc(var(--edge) + 90px);
     transform: none;
   }
-}
-/* The embedded player hands negative wheel input to the page on its first frame. */
-.film-host .video-reel {
-  overscroll-behavior-y: auto;
-}
-.film-aperture[inert] {
-  pointer-events: none;
 }

@@ -2,10 +2,10 @@ import { createRoot } from 'react-dom/client';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { projects } from '../../src/data/projects.js';
 import { asset } from '../../src/lib/assets.js';
-import { applySiteConfig } from '../../src/config/site';
-import '../../src/legacy.css';
-import '../../src/dual-space.css';
-import '../../src/continuum.css';
+import './shared/vars.css';
+import './shared/legacy.css';
+import './shared/dual-space.css';
+import './shared/continuum.css';
 import './main.css';
 import {
   directions,
@@ -285,5 +285,4 @@ function Menu({
   );
 }
 
-applySiteConfig();
 createRoot(document.getElementById('root')!).render(<App />);

@@ -1,13 +1,12 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { useReaderOrigin } from '../features/detail/useReaderOrigin';
 import { useGallery } from '../hooks/useGallery';
 import { projects, frames, categories } from '../data/projects.js';
 import { useScrollLock } from '../lib/ui.js';
-import { Folio } from '../features/gallery/Folio';
+import { Strips } from '../features/gallery/Strips';
 import { ReelBridge, useFilmScroll } from '../features/reel/ReelBridge';
 import Icon from './Icon.jsx';
-import Preview from './WorkPreview.jsx';
+import WorkReader from '../features/reader/WorkReader';
 function ViewIcon({ list = false }) {
   return (
     <svg
@@ -20,7 +19,7 @@ function ViewIcon({ list = false }) {
       aria-hidden
     >
       {list ? (
-        <path d="M2 5 9 3l6 2 7-2v16l-7 2-6-2-7 2ZM9 3v16m6 2V5" />
+        <path d="M4 3v18M9.3 3v18M14.7 3v18M20 3v18" />
       ) : (
         [
           <rect key={1} x={3} y={3} width={7} height={7} rx={1} />,
@@ -35,31 +34,24 @@ function ViewIcon({ list = false }) {
 function Panorama({ active, reduced, onView }) {
   const canvas = React.useRef(null);
   const [folioId, setFolioId] = React.useState(5);
-  const [paused, setPaused] = React.useState(false);
   const [view, setView] = React.useState('sphere'),
     [filter, setFilter] = React.useState('全部作品'),
     [filterOpen, setFilterOpen] = React.useState(false);
   const [selection, setSelection] = React.useState(null),
     [ready, setReady] = React.useState(false),
     [fallback, setFallback] = React.useState(false);
-  const opener = useReaderOrigin(!!selection);
   useScrollLock(filterOpen);
   const sphere = view === 'sphere' && !fallback;
   const { track, phase, go } = useFilmScroll(active && sphere, !!selection || filterOpen, reduced);
   const filtered = projects.filter((p) => filter === '全部作品' || p.category === filter);
   const close = React.useCallback(() => {
     setSelection(null);
-    setPaused(false);
   }, []);
-  const open = React.useCallback(
-    (hit, trigger) => {
-      opener.current ??= trigger || canvas.current;
-      setSelection(hit);
-      setFilterOpen(false);
-      setFolioId(hit.project.id);
-    },
-    [opener],
-  );
+  const open = React.useCallback((hit, from = null) => {
+    setSelection({ ...hit, from });
+    setFilterOpen(false);
+    setFolioId(hit.project.id);
+  }, []);
   const frameIds = React.useMemo(
     () =>
       frames
@@ -160,7 +152,7 @@ function Panorama({ active, reduced, onView }) {
           inert={phase !== 'gallery'}
           id={'scene-works'}
           className={'sequence-scene panorama-scene ' + (view === 'list' ? 'is-list' : '')}
-          aria-label={'作品库，作品全景或折页'}
+          aria-label={'作品库，作品全景或长图索引'}
         >
           <canvas
             ref={canvas}
@@ -185,27 +177,29 @@ function Panorama({ active, reduced, onView }) {
             <>
               {fallback && (
                 <p className="sr-only" role="status">
-                  全景暂不可用，已切换到折页。
+                  全景暂不可用，已切换到长图索引。
                 </p>
               )}
-              <Folio
+              <Strips
                 works={filtered}
                 selected={folioId}
                 select={setFolioId}
-                open={open}
-                reduced={reduced}
+                open={(project, from) => open({ project }, from)}
               />
             </>
           )}
           {createPortal(
-            <div className={'panorama-controls flow-panorama-controls'}>
+            <div
+              className={'panorama-controls flow-panorama-controls'}
+              data-filter={filterOpen || undefined}
+            >
               <div className={'lens-view-group'}>
                 <div className={'panorama-view-switch'} role={'group'} aria-label={'作品浏览模式'}>
                   <button
                     className={view === 'sphere' ? 'selected' : ''}
                     aria-pressed={view === 'sphere'}
-                    aria-label={'沉浸网格模式'}
-                    title={'沉浸网格'}
+                    aria-label={'作品全景'}
+                    title={'作品全景'}
                     disabled={fallback}
                     onClick={() => changeView('sphere')}
                   >
@@ -214,8 +208,8 @@ function Panorama({ active, reduced, onView }) {
                   <button
                     className={view === 'list' ? 'selected' : ''}
                     aria-pressed={view === 'list'}
-                    aria-label={'折页模式'}
-                    title={'折页'}
+                    aria-label={'长图索引'}
+                    title={'长图索引'}
                     onClick={() => changeView('list')}
                   >
                     <ViewIcon list />
@@ -284,14 +278,13 @@ function Panorama({ active, reduced, onView }) {
             {'当前显示 ' + filtered.length + ' 个作品。'}
           </span>
           {selection && (
-            <Preview
-              key={selection.project.id + '-' + selection.frame.id}
-              selection={selection}
-              autoPaused={paused}
-              onPause={setPaused}
+            <WorkReader
+              work={selection.project}
+              offset={selection.frame?.offset}
+              from={selection.from}
+              works={filtered.length ? filtered : projects}
+              onWork={(project) => open({ project })}
               onClose={close}
-              onProject={open}
-              available={filtered}
               reduced={reduced}
             />
           )}

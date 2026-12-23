@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { aperture, settleTarget } from './transition';
+import { rise, settleTarget } from './transition';
 import { siteConfig } from '../../config/site';
 import Icon from '../../components/Icon.jsx';
 import './bridge.css';
@@ -25,7 +25,7 @@ export function useFilmScroll(active: boolean, blocked: boolean, reduced: boolea
   useLayoutEffect(() => {
     const el = track.current;
     if (!el || !active) {
-      for (const key of Object.keys(aperture(0)))
+      for (const key of Object.keys(rise(0)))
         el?.querySelector<HTMLElement>('.works-stage')?.style.removeProperty('--film-' + key);
       amount.current = 0;
       setPhase('gallery');
@@ -49,7 +49,7 @@ export function useFilmScroll(active: boolean, blocked: boolean, reduced: boolea
           ? destination
           : amount.current + gap * (1 - Math.exp(-dt / siteConfig.motion.filmDamping));
       amount.current = value;
-      const frame = aperture(value, reduced);
+      const frame = rise(value, reduced);
       for (const [k, v] of Object.entries(frame)) stage.style.setProperty('--film-' + k, String(v));
       document.body.style.setProperty('--film-ui', String(Math.max(0, 1 - value * 4)));
       const next: Phase = value === 0 ? 'gallery' : value === 1 ? 'film' : 'crossing';
@@ -93,6 +93,7 @@ export function useFilmScroll(active: boolean, blocked: boolean, reduced: boolea
     const keys = (e: KeyboardEvent) => {
       if (
         blocked ||
+        document.body.dataset.menu ||
         e.defaultPrevented ||
         e.metaKey ||
         e.altKey ||
@@ -259,10 +260,8 @@ export function ReelBridge({
         onClick={() => go(true)}
         aria-label="向下滚动，进入滚动影像测试版"
       >
-        <span>
-          滚动影像 <sup>β</sup>
-        </span>
-        <Icon name="down" size={16} />
+        滚动影像（测试版）
+        <Icon name="down" size={18} />
       </button>
       {entering && (
         <div className="film-aperture" inert={!active}>
@@ -275,8 +274,7 @@ export function ReelBridge({
             <div className="film-host" ref={host} />
             <button className="film-exit" onClick={back}>
               <Icon name="arrow" size={17} />
-              <span>作品全景</span>
-              <small>滚动影像 β</small>
+              作品全景
             </button>
           </div>
         </div>
