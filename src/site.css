@@ -505,6 +505,18 @@ body[data-space-switching] .flow-panorama-controls {
 .letter .is-wide {
   min-width: 9em;
 }
+@supports (field-sizing: content) {
+  .letter input {
+    width: auto;
+  }
+}
+/* 标点不落到行首。 */
+.letter .keep {
+  white-space: nowrap;
+}
+.letter .keep input {
+  max-width: calc(100% - 1.4em);
+}
 .letter select {
   margin: 0 0.16em 0 0;
   padding-left: 0;
@@ -725,6 +737,10 @@ body[data-space-switching] .flow-panorama-controls {
   }
   .letter :is(h1, p) {
     font-size: min(24px, 6.2vw);
+  }
+  .letter .is-wide {
+    min-width: 0;
+    max-width: calc(100% - 1.6em);
   }
   .dossier > img {
     height: 62vh;

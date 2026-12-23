@@ -100,7 +100,11 @@ export default function Story({
         {flat &&
           Object.entries(STILLS).map(([id, src]) => (
             <div className="still" data-beat={id} key={id} aria-hidden>
-              <img src={asset(src)} alt="" loading="lazy" />
+              <img
+                src={asset(id === 'sorted' ? PICTURES.find((v) => v.slot === picture)!.src : src)}
+                alt=""
+                loading="lazy"
+              />
             </div>
           ))}
         {flat && (
@@ -114,7 +118,10 @@ export default function Story({
             <Lines>{['先找光，', '再按快门。']}</Lines>
           </h2>
           <div className="beat-copy">
-            <p>{!flat && '移动指针，光会跟着走。'}鼻梁、眉骨、衣领，哪里先亮，人就从哪里出现。</p>
+            <p>
+              {!flat && <span className="with-mouse">移动指针，光会跟着走。</span>}
+              鼻梁、眉骨、衣领，哪里先亮，人就从哪里出现。
+            </p>
             <button className="link" onClick={onResume}>
               能力档案 <Icon name="arrow" size={16} />
             </button>

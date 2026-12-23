@@ -51,15 +51,18 @@ export function ContactDialog({ onClose, from }: { onClose: () => void; from: DO
         <h1 id="letter-title">{about.name}，你好！</h1>
         <p>
           我是
-          <input
-            aria-label="你的称呼"
-            autoComplete="name"
-            data-autofocus
-            placeholder="你的称呼"
-            value={name}
-            onChange={edit(setName)}
-          />
-          ，想和你聊聊
+          <span className="keep">
+            <input
+              aria-label="你的称呼"
+              autoComplete="name"
+              data-autofocus
+              placeholder="你的称呼"
+              value={name}
+              onChange={edit(setName)}
+            />
+            ，
+          </span>
+          想和你聊聊
           <select aria-label="合作方向" value={kind} onChange={edit(setKind)}>
             {[...about.skills, '其他创意合作'].map((v) => (
               <option key={v}>{v}</option>
@@ -78,16 +81,18 @@ export function ContactDialog({ onClose, from }: { onClose: () => void; from: DO
         </p>
         <p>
           可以回信到
-          <input
-            className="is-wide"
-            aria-label="回复邮箱"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={edit(setEmail)}
-          />
-          。
+          <span className="keep">
+            <input
+              className="is-wide"
+              aria-label="回复邮箱"
+              type="email"
+              autoComplete="email"
+              placeholder="你的邮箱"
+              value={email}
+              onChange={edit(setEmail)}
+            />
+            。
+          </span>
         </p>
         <footer>
           <button className="solid" type="submit">

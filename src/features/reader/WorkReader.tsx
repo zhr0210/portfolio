@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { siteConfig } from '../../config/site';
 import { asset } from '../../lib/assets.js';
@@ -123,6 +130,10 @@ export default function WorkReader({
       last = 0,
       at = box.scrollTop;
     const stop = () => setPlaying(false);
+    // 点按钮本身由按钮切换，不算接手。
+    const takeover = (e: Event) => {
+      if (!(e.target as Element).closest('.reader-play')) stop();
+    };
     const keys = (e: KeyboardEvent) => {
       if (
         /^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/.test(e.key) ||
@@ -140,12 +151,13 @@ export default function WorkReader({
       else raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    for (const type of ['wheel', 'touchstart']) box.addEventListener(type, stop, { passive: true });
+    for (const type of ['wheel', 'touchstart'])
+      box.addEventListener(type, takeover, { passive: true });
     box.addEventListener('keydown', keys);
     return () => {
       cancelAnimationFrame(raf);
       box.removeEventListener('keydown', keys);
-      for (const type of ['wheel', 'touchstart']) box.removeEventListener(type, stop);
+      for (const type of ['wheel', 'touchstart']) box.removeEventListener(type, takeover);
     };
   }, [playing, ref]);
 
@@ -268,7 +280,7 @@ export default function WorkReader({
       {works.length > 1 && (
         <button className="reader-next" onClick={() => onWork(next)}>
           <span>接着看</span>
-          <b>{next.title}</b>
+          <b style={{ '--len': next.title.length } as CSSProperties}>{next.title}</b>
           <img src={asset(next.cover)} alt="" draggable={false} loading="lazy" />
         </button>
       )}

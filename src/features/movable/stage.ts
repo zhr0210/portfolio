@@ -163,6 +163,22 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
   };
   const actual = () => clamp(scrollY / span) * END;
 
+  function rebuild(g: Grid) {
+    const fresh = g.count !== grid.count || g.cols !== grid.cols || !typed.length;
+    grid = g;
+    heroStale = true;
+    if (fresh) {
+      bytes = new Uint8Array(grid.count * 4);
+      typed = new Float32Array(grid.count);
+    }
+    wall?.setGrid(grid);
+    if (fresh) {
+      setWord(word, true);
+      rail.onCount(grid.count);
+    }
+    arrange();
+    demand();
+  }
   function measure() {
     measured = true;
     const nw = host.clientWidth || innerWidth,
@@ -172,31 +188,22 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       scrollTo({ top: progress * next, behavior: 'instant' });
     span = next;
     if (nw !== w || nh !== h || !typed.length) {
-      // 手机工具栏收放只改高度：方块数保持不变，贴图等停稳后再重画。
+      // 手机工具栏收放只改高度：滚动途中方块数保持不变，停稳后再重画。
       const toolbar = nw === w && typed.length > 0 && matchMedia('(pointer: coarse)').matches;
       w = nw;
       h = nh;
-      const g = toolbar ? { ...grid, aspect: Math.max(0.2, w / h) } : gridFor(w, h);
+      clearTimeout(settle);
       if (toolbar) {
-        clearTimeout(settle);
+        grid = { ...grid, aspect: Math.max(0.2, w / h) };
+        wall?.setGrid(grid);
         settle = window.setTimeout(() => {
-          heroStale = true;
-          arrange();
-          demand();
+          // 分屏或分两步上报的旋转会让格子明显变形，这时才换网格。
+          const g = gridFor(w, h);
+          const bent = Math.abs(Math.log((g.cols * grid.rows) / (g.rows * grid.cols))) > 0.22;
+          rebuild(bent ? g : grid);
+          setWord(word, true);
         }, 220);
-      } else heroStale = true;
-      if (g.count !== grid.count || g.cols !== grid.cols || !typed.length) {
-        grid = g;
-        bytes = new Uint8Array(grid.count * 4);
-        typed = new Float32Array(grid.count);
-        wall?.setGrid(grid);
-        setWord(word, true);
-        rail.onCount(grid.count);
-      } else {
-        grid = g;
-        wall?.setGrid(grid);
-      }
-      if (!toolbar) arrange();
+      } else rebuild(gridFor(w, h));
     }
     if (wall) {
       const limit = w < 768 ? 3_000_000 : 5_600_000;
@@ -233,6 +240,8 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
   function arrange() {
     const fits = PHOTOS.map((photo) => cover(PHOTO_RATIO, grid.aspect, ...photo.focus));
     wall?.setFits(fits);
+    if (queued !== null) order.slot = queued;
+    queued = null;
     const identity = Uint32Array.from({ length: grid.count }, (_, i) => i);
     if (!photos) {
       order.before = order.after = identity;
@@ -246,7 +255,11 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     wall?.setOrder(order.before, order.after);
   }
   function setOrder(slot: number) {
-    if (!photos || !light[slot]) return;
+    if (!photos) {
+      order.slot = slot; // 图片到了再按这个选择排
+      return;
+    }
+    if (!light[slot]) return;
     // 方块还在飞时先记下新的选择，等它们落定再出发。
     if (order.mix < 1) {
       queued = slot === order.slot ? null : slot;

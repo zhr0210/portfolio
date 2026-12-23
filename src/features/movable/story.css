@@ -447,10 +447,15 @@
   transform: none !important;
   left: 58%;
   top: 34%;
-  width: 34%;
-  height: 32%;
+  width: 34% !important;
+  height: 32% !important;
 }
 
+@media not all and (hover: hover) {
+  .with-mouse {
+    display: none;
+  }
+}
 @media (max-width: 767px), (max-aspect-ratio: 4/5) {
   .beat-profile h2 {
     bottom: calc(var(--foot) + 150px);
@@ -531,9 +536,9 @@
   }
   .story[data-flat] .slab {
     left: 6%;
-    width: 88%;
+    width: 88% !important;
     top: 44%;
-    height: 22%;
+    height: 22% !important;
   }
   .work-still {
     left: 50%;

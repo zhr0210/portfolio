@@ -171,7 +171,7 @@
 .reader-next b {
   position: relative;
   z-index: 1;
-  font: 700 clamp(60px, 14.5vw, 290px) / 1.02 var(--sans);
+  font: 700 min(14.5vw, calc(58vw / var(--len)), 290px) / 1.02 var(--sans);
   letter-spacing: -0.05em;
   white-space: nowrap;
 }

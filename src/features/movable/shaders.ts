@@ -86,7 +86,8 @@ Pose pose(int id){
     o.src=1.2;o.gain=1.02;o.shade=.32;o.gap=.42;
   }else if(id==6){
     float span=u_grid.x/7.;
-    float work=floor(a_cell.x/span),column=a_cell.x-work*span;
+    // 从格子中心取样：部分显卡的除法会略小于整数，边界列会落到相邻的碑上。
+    float work=floor((a_cell.x+.5)/span),column=a_cell.x-work*span;
     float W=.86,H=W*5.125;
     vec2 size=vec2(W/span,H/u_grid.y);
     float r=work-u_focus,far=abs(r);
@@ -101,7 +102,7 @@ Pose pose(int id){
     float press=u_ptr.z*exp(-dot(o.p.xy-u_ptr.xy,o.p.xy-u_ptr.xy)*26.)*step(far,.5);
     o.p+=vec3(sn,0.,cs)*(-press*.07);
     o.s=vec3(size,.12);
-    float seg=floor(a_cell.y*4./u_grid.y),line=a_cell.y-seg*u_grid.y*.25;
+    float seg=floor((a_cell.y+.5)*4./u_grid.y),line=a_cell.y-seg*u_grid.y*.25;
     o.uv=vec2((work+(column+.5)/span)/7.,(seg+(line+.5)/(u_grid.y*.25))/4.);
     o.du=vec2(1./span/7.,1./u_grid.y);
     o.src=2.;o.gain=mix(1.,.34,smoothstep(0.,1.2,far))*exp(-max(r-1.,0.)*.28);o.shade=.14;o.gap=mix(.06,.4,min(far,1.));
