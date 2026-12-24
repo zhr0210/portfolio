@@ -3,7 +3,7 @@ import Nav from './components/Nav';
 import Opening from './components/Opening.jsx';
 import Hero from './components/Hero.jsx';
 import Panorama from './components/Panorama.jsx';
-import Story from './features/movable/Story';
+import Story from './features/orb/Story';
 import WorkReader from './features/reader/WorkReader';
 import { SpaceDock } from './components/SpaceDock';
 import { ContactDialog, ResumeDialog } from './components/Dialogs';
@@ -47,6 +47,7 @@ function App() {
       >
         <div id="about-hero-run" className="about-hero-run">
           <div className="camera-gate">
+            <canvas className="light-stage" aria-hidden />
             <div id="global-canvas" className="global-canvas about-hero-stage">
               <div id="world-typography" className="world-typography" aria-hidden>
                 <div className="world-line world-line-top">

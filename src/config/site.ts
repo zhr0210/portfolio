@@ -4,21 +4,23 @@
  */
 export const siteConfig = {
   typography: {
-    display: 'clamp(46px, 7.6vw, 148px)', // 章节大标题
-    displayMobile: '13.2vw',
+    display: 'clamp(46px, 7.4vw, 150px)', // 章节大标题
+    displayMobile: '13.4vw',
+    displayEnd: 'clamp(60px, 13vw, 270px)', // 结尾标题，句号就是那颗光
+    displayEndMobile: '21vw',
     body: 'clamp(15px, 1.12vw, 19px)',
     bodyMobile: '15px',
   },
   layout: {
     edge: '5vw', // 与英雄页文字左缘对齐
-    chapterDistance: 165, // 相邻章节的滚动距离，单位 svh
+    chapterDistance: 104, // 总谱上每一拍对应的滚动距离，单位 svh
   },
   motion: {
     openingDuration: 7160,
-    cameraDamping: 120, // 方块墙跟随滚轮的时间常数，单位毫秒
+    cameraDamping: 120, // 光跟随滚轮的时间常数，单位毫秒
     filmDamping: 95, // 影像转场跟随滚动的时间常数
     filmTravel: 62, // 从全景到影像的滚动长度，单位 dvh
-    spaceDuration: 900, // 关于我 / 作品切换时长
+    spaceDuration: 1150, // 关于我 / 作品切换时长
     screenBoot: 1550, // 全景作品显现时长
   },
   reader: {
@@ -49,6 +51,8 @@ export function applySiteConfig(): void {
     '--film-travel': siteConfig.motion.filmTravel + 'dvh',
     '--display-wide': t.display,
     '--display-phone': t.displayMobile,
+    '--display-end-wide': t.displayEnd,
+    '--display-end-phone': t.displayEndMobile,
     '--body-wide': t.body,
     '--body-phone': t.bodyMobile,
     '--edge-wide': siteConfig.layout.edge,

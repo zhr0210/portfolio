@@ -12,7 +12,7 @@ import { asset } from '../../lib/assets.js';
 import { useModal } from '../../lib/useModal';
 import Icon from '../../components/Icon.jsx';
 import type { projects } from '../../data/projects.js';
-import { frameWindow, seekFrom, splitTitle } from './map';
+import { dialRatio, frameWindow, splitTitle } from './map';
 import './reader.css';
 
 type Work = (typeof projects)[number];
@@ -26,7 +26,8 @@ type Props = {
   onClose: () => void;
 };
 
-/** 长图阅读器。整张长图同时出现两次：正文按原宽阅读，右侧缩成一条可拖动的全长。 */
+const R = 60;
+/** 长图阅读器。右侧是这卷长图剩下的部分：读得越多，卷得越小；沿外圈拖动可以快进。 */
 export default function WorkReader({
   work,
   works,
@@ -38,7 +39,8 @@ export default function WorkReader({
 }: Props) {
   const { ref, close, leaving } = useModal(onClose, 380, reduced);
   const figure = useRef<HTMLElement>(null);
-  const map = useRef<HTMLDivElement>(null);
+  const roll = useRef<HTMLDivElement>(null);
+  const at = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const opened = useRef(false);
   const [loaded, setLoaded] = useState(false);
@@ -56,12 +58,15 @@ export default function WorkReader({
   const sync = useCallback(() => {
     const box = ref.current,
       pic = figure.current,
-      strip = map.current;
-    if (!box || !pic || !strip) return;
+      dial = roll.current;
+    if (!box || !pic || !dial) return;
     const v = frameWindow(box.scrollTop, box.clientHeight, pic.offsetTop, pic.offsetHeight);
-    strip.style.setProperty('--top', v.top.toFixed(4));
-    strip.style.setProperty('--size', v.size.toFixed(4));
-    strip.setAttribute('aria-valuenow', String(Math.round(v.progress * 100)));
+    // 进度按「能滚到的范围」算，读到最后一屏时正好走满一圈。
+    const span = Math.max(1, pic.offsetHeight - box.clientHeight),
+      done = Math.min(1, Math.max(0, (box.scrollTop - pic.offsetTop) / span));
+    at.current = done;
+    dial.style.setProperty('--at', done.toFixed(4));
+    dial.setAttribute('aria-valuenow', String(Math.round(done * 100)));
     box.style.setProperty('--end', v.end.toFixed(3));
   }, [ref]);
   const seek = useCallback(
@@ -69,7 +74,7 @@ export default function WorkReader({
       const box = ref.current!,
         pic = figure.current!;
       box.scrollTo({
-        top: seekFrom(ratio, box.clientHeight, pic.offsetTop, pic.offsetHeight),
+        top: pic.offsetTop + ratio * Math.max(0, pic.offsetHeight - box.clientHeight),
         behavior: 'instant',
       });
     },
@@ -169,7 +174,7 @@ export default function WorkReader({
       aria-labelledby="reader-title"
       tabIndex={-1}
       onKeyDown={(e) => {
-        if (e.altKey || e.ctrlKey || e.metaKey || e.target === map.current) return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.target === roll.current) return;
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();
           onWork(e.key === 'ArrowRight' ? next : previous);
@@ -205,7 +210,7 @@ export default function WorkReader({
         {failed ? (
           <div className="reader-error" role="status">
             这张长图没有加载出来。
-            <button className="link" onClick={() => setFailed(false)}>
+            <button className="quiet" onClick={() => setFailed(false)}>
               重新加载
             </button>
           </div>
@@ -224,30 +229,30 @@ export default function WorkReader({
           />
         )}
       </figure>
-      <div className="reader-map">
+      <div className="reader-side-roll">
         <div
-          ref={map}
-          className="reader-strip"
-          style={{ aspectRatio: String(ratio) }}
+          ref={roll}
+          className="roll"
           role="slider"
           tabIndex={0}
           aria-label="阅读位置"
-          aria-orientation="vertical"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={0}
           onPointerDown={(e) => {
+            if ((e.target as Element).closest('button')) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             setPlaying(false);
-            const r = e.currentTarget.getBoundingClientRect();
-            seek((e.clientY - r.top) / r.height);
+            seek(dialRatio(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY));
           }}
           onPointerMove={(e) => {
             if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-            const r = e.currentTarget.getBoundingClientRect();
-            seek((e.clientY - r.top) / r.height);
+            seek(
+              dialRatio(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY, at.current),
+            );
           }}
           onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
             const move = { ArrowDown: 0.4, ArrowUp: -0.4, PageDown: 0.9, PageUp: -0.9 }[e.key];
             if (e.key === 'Home') ref.current!.scrollTop = 0;
             else if (e.key === 'End') seek(1);
@@ -260,8 +265,12 @@ export default function WorkReader({
             e.preventDefault();
           }}
         >
-          {loaded && <img src={asset(work.image)} alt="" draggable={false} />}
-          <i />
+          <svg viewBox="-70 -70 140 140" aria-hidden>
+            <circle r={R} />
+            <circle r={R} pathLength={1} className="roll-done" />
+          </svg>
+          <span className="roll-left" aria-hidden />
+          <span className="roll-moon" aria-hidden />
         </div>
         <button
           className="reader-play"
@@ -279,9 +288,11 @@ export default function WorkReader({
       </div>
       {works.length > 1 && (
         <button className="reader-next" onClick={() => onWork(next)}>
+          <span className="next-moon" aria-hidden>
+            <img src={asset(next.cover)} alt="" draggable={false} loading="lazy" />
+          </span>
           <span>接着看</span>
           <b style={{ '--len': next.title.length } as CSSProperties}>{next.title}</b>
-          <img src={asset(next.cover)} alt="" draggable={false} loading="lazy" />
         </button>
       )}
     </dialog>,

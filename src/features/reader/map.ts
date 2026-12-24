@@ -11,12 +11,20 @@ export function frameWindow(scroll: number, view: number, top: number, height: n
     end: clamp((scroll + view - (top + height)) / view),
   };
 }
-/** 点按缩图：让该处落在视口中央，不越过长图首尾。 */
-export function seekFrom(ratio: number, view: number, top: number, height: number) {
-  return Math.max(
-    0,
-    top + Math.min(Math.max(0, clamp(ratio) * height - view / 2), Math.max(0, height - view)),
-  );
+/**
+ * 指针绕圆心的角度换成阅读位置，正上方为起点，顺时针走满一圈是全长。
+ * 传入上一次的位置时，越过起点不会从尾跳回头。
+ */
+export function dialRatio(
+  box: { left: number; top: number; width: number; height: number },
+  x: number,
+  y: number,
+  before?: number,
+) {
+  const angle = Math.atan2(x - box.left - box.width / 2, box.top + box.height / 2 - y);
+  const ratio = (angle / (Math.PI * 2) + 1) % 1;
+  if (before === undefined || Math.abs(ratio - before) <= 0.5) return ratio;
+  return before > 0.5 ? 1 : 0;
 }
 /** 标题过长时断成两行，保持超大字号，也不留单字。 */
 export function splitTitle(title: string) {

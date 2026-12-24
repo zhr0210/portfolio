@@ -1,14 +1,21 @@
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => {
-  const t = Math.min(1, Math.max(0, v));
-  return t * t * (3 - 2 * t);
+  const t = clamp(v);
+  return t * t * t * (t * (t * 6 - 15) + 10);
 };
-/** 每一格的闭合程度。前半程合上，正中完全遮住，后半程按原顺序翻开。 */
-export function shutter(progress: number, delay: number) {
-  return progress < 0.5
-    ? ease((progress / 0.46 - delay * 0.55) / 0.45)
-    : 1 - ease(((progress - 0.54) / 0.46 - delay * 0.55) / 0.45);
+/**
+ * 换页是一次日食：黑色圆盘从底部的月亮处升到正中，盖满画面，再从中间张开。
+ * 返回值以画面半对角线为 1。shade 是黑盘半径，hole 是张开的洞。
+ */
+export function eclipse(progress: number) {
+  const p = clamp(progress);
+  return {
+    rise: ease(p / 0.44),
+    shade: 1.06 * Math.pow(ease(p / 0.47), 1.6),
+    hole: 1.06 * Math.pow(ease((p - 0.53) / 0.47), 1.5),
+    glow: Math.sin(clamp(p < 0.5 ? p / 0.47 : (1 - p) / 0.47) * Math.PI),
+  };
 }
-/** 换页用一面闭合又翻开的方块幕，和墙是同一种动作。 */
 export function drawWipe(el: HTMLCanvasElement, progress: number, reduced: boolean) {
   const w = innerWidth,
     h = innerHeight,
@@ -20,26 +27,51 @@ export function drawWipe(el: HTMLCanvasElement, progress: number, reduced: boole
   const ctx = el.getContext('2d')!;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#050505';
   if (reduced) {
-    ctx.globalAlpha = Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI);
-    ctx.fillStyle = '#050505';
+    ctx.globalAlpha = Math.sin(clamp(progress) * Math.PI);
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 1;
     return;
   }
-  const rows = w < 768 ? 16 : 10,
-    size = h / rows,
-    cols = Math.ceil(w / size) + 1,
-    left = (w - cols * size) / 2;
-  for (let y = 0; y < rows; y++)
-    for (let x = 0; x < cols; x++) {
-      const noise = Math.abs(Math.sin((x * 12.9898 + y * 78.233) * 43.7585)) % 1;
-      const far = Math.hypot((x + 0.5) / cols - 0.5, ((y + 0.5) / rows - 1) * 0.8) / 0.95;
-      const k = shutter(progress, Math.min(1, far * 0.78 + noise * 0.22));
-      if (k <= 0) continue;
-      const width = size * k + (k >= 1 ? 1 : 0),
-        shade = Math.round(5 + (1 - k) * 46);
-      ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
-      ctx.fillRect(left + (x + 0.5) * size - width / 2, y * size, width, size + 1);
-    }
+  const { rise, shade, hole, glow } = eclipse(progress);
+  const half = Math.hypot(w, h) / 2,
+    x = w / 2,
+    y = h - 58 + (h / 2 - h + 58) * rise;
+  const circle = (r: number) => {
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2);
+  };
+  const corona = (r: number, inward: boolean) => {
+    if (glow < 0.004 || r < 1) return;
+    const reach = Math.min(half * 0.34, r * 0.5 + 20);
+    const a = inward ? Math.max(0, r - reach) : r,
+      b = inward ? r : r + reach;
+    const light = ctx.createRadialGradient(x, y, a, x, y, b);
+    const near = `rgba(251,251,248,${(0.85 * glow).toFixed(3)})`,
+      mid = `rgba(251,251,248,${(0.2 * glow).toFixed(3)})`,
+      off = 'rgba(251,251,248,0)';
+    light.addColorStop(inward ? 1 : 0, near);
+    light.addColorStop(inward ? 0.86 : 0.14, mid);
+    light.addColorStop(inward ? 0 : 1, off);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#050505';
+  };
+  if (hole <= 0) {
+    // 黑盘外缘的日冕
+    corona(shade * half, false);
+    circle(shade * half);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.arc(x, y, hole * half, 0, Math.PI * 2, true);
+    ctx.fill();
+    ctx.save();
+    circle(hole * half);
+    ctx.clip();
+    corona(hole * half, true);
+    ctx.restore();
+  }
 }

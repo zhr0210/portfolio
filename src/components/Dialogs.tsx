@@ -3,14 +3,21 @@ import { createPortal } from 'react-dom';
 import { copyText, downloadText } from '../lib/ui.js';
 import { asset } from '../lib/assets.js';
 import { useModal } from '../lib/useModal';
-import { profile } from '../data/profile.js';
+import { archiveItems, NOTES as notes, profile } from '../data/profile.js';
 import Icon from './Icon.jsx';
 
 const about = profile as typeof profile & { email: string; resumeUrl: string };
+const NOTES: Record<string, string> = notes;
 
-/** 邀约写成一封信，空格就是表单。 */
-export function ContactDialog({ onClose, from }: { onClose: () => void; from: DOMRect | null }) {
-  const { ref, close, leaving } = useModal(onClose);
+/** 邀约写成一封信，空格就是表单。整页从句号那颗光里张开。 */
+export function ContactDialog({
+  onClose,
+  from,
+}: {
+  onClose: () => void;
+  from: { x: number; y: number; r: number } | null;
+}) {
+  const { ref, close, leaving } = useModal(onClose, 420);
   const [name, setName] = useState(''),
     [email, setEmail] = useState(''),
     [kind, setKind] = useState(about.skills[0]),
@@ -29,15 +36,21 @@ export function ContactDialog({ onClose, from }: { onClose: () => void; from: DO
     set(e.target.value);
     setStatus('');
   };
-  const inset = from
-    ? `${from.top}px ${innerWidth - from.right}px ${innerHeight - from.bottom}px ${from.left}px`
-    : '50% 0 50% 0';
+  const full = [name, idea, email].filter((v) => v.trim()).length;
   return createPortal(
     <dialog
       ref={ref}
       className={'letter' + (leaving ? ' is-leaving' : '')}
       aria-labelledby="letter-title"
-      style={{ '--from': inset } as React.CSSProperties}
+      style={
+        from
+          ? ({
+              '--fx': from.x + 'px',
+              '--fy': from.y + 'px',
+              '--fr': from.r + 'px',
+            } as React.CSSProperties)
+          : undefined
+      }
     >
       <button className="sheet-close" aria-label="关闭邀约" onClick={close}>
         <Icon name="close" size={26} />
@@ -95,12 +108,19 @@ export function ContactDialog({ onClose, from }: { onClose: () => void; from: DO
           </span>
         </p>
         <footer>
-          <button className="solid" type="submit">
-            复制这封邀约 <Icon name="copy" size={18} />
+          <button
+            className="send"
+            type="submit"
+            style={{ '--full': [0.22, 0.48, 0.74, 1][full] } as React.CSSProperties}
+          >
+            <span>
+              复制这封
+              <br />
+              邀约
+            </span>
           </button>
           {about.email && (
             <a
-              className="link"
               href={`mailto:${about.email}?subject=${encodeURIComponent('合作邀约 · ' + kind)}&body=${encodeURIComponent(letter)}`}
             >
               打开邮件草稿
@@ -130,15 +150,28 @@ export function ContactDialog({ onClose, from }: { onClose: () => void; from: DO
   );
 }
 
-const NOTES: Record<string, string> = {
-  品牌与平面设计: '长图、活动视觉、版式系统',
-  摄影与摄像: '建筑、空间、餐饮与现场',
-  剪辑与专业调色: '叙事节奏、镜头衔接、色彩',
-  'AI 创意工作流': '图像习作与影像实验',
-};
+/** 四项能力，四个光位：在人像上的落点与范围。 */
+const LIGHTS = [
+  ['46%', '58%', '30%'],
+  ['40%', '27%', '19%'],
+  ['64%', '30%', '24%'],
+  ['30%', '12%', '30%'],
+];
 export function ResumeDialog({ onClose }: { onClose: () => void }) {
   const { ref, close, leaving } = useModal(onClose);
-  const summary = `${about.name}\n${about.title}\n\n能力方向\n${about.skills.map((s) => `— ${s}：${NOTES[s] ?? ''}`).join('\n')}\n`;
+  const [lit, setLit] = useState(-1);
+  const at = LIGHTS[lit];
+  const summary = [
+    about.name,
+    about.title,
+    '',
+    '能力方向',
+    ...about.skills.map((s) => `${s}：${NOTES[s]}`),
+    '',
+    '早期项目',
+    ...archiveItems.map((v) => `${v.year} ${v.title}：${v.context}`),
+    '',
+  ].join('\n');
   return createPortal(
     <dialog
       ref={ref}
@@ -148,28 +181,48 @@ export function ResumeDialog({ onClose }: { onClose: () => void }) {
       <button className="sheet-close" aria-label="关闭能力档案" onClick={close}>
         <Icon name="close" size={26} />
       </button>
-      <img src={asset('/images/optimized/portrait-light.webp')} alt="" draggable={false} />
+      <div
+        className="dossier-face"
+        style={at && ({ '--lx': at[0], '--ly': at[1], '--lr': at[2] } as React.CSSProperties)}
+      >
+        <img src={asset('/images/optimized/portrait-light.webp')} alt="" draggable={false} />
+      </div>
       <div className="dossier-body">
-        <h1 id="dossier-title">{about.name}</h1>
-        <p>{about.title}</p>
-        <ul>
-          {about.skills.map((s) => (
-            <li key={s}>
+        <div>
+          <h1 id="dossier-title">{about.name}</h1>
+          <p>{about.title}</p>
+        </div>
+        <ul className="skills" onPointerLeave={() => setLit(-1)}>
+          {about.skills.map((s, i) => (
+            <li key={s} data-on={lit === i || undefined} onPointerEnter={() => setLit(i)}>
               <b>{s}</b>
               <span>{NOTES[s]}</span>
             </li>
           ))}
         </ul>
+        <ul className="early" aria-label="早期项目">
+          {archiveItems.map((v) => (
+            <li key={v.id}>
+              <img src={asset(v.image)} alt="" draggable={false} />
+              <div>
+                <b>
+                  {v.year}　{v.title}
+                </b>
+                <span>{v.context}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
         <footer>
           <button
-            className="solid"
+            className="act"
             data-autofocus
             onClick={() => downloadText('Kilian_Zhou_Profile.txt', summary)}
           >
-            导出能力摘要 <Icon name="download" size={18} />
+            <i /> 导出能力摘要
           </button>
           {about.resumeUrl && (
-            <a className="link" href={about.resumeUrl} download>
+            <a className="quiet" href={about.resumeUrl} download>
               下载完整简历
             </a>
           )}

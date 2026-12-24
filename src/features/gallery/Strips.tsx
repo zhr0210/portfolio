@@ -5,7 +5,7 @@ import './strips.css';
 
 type Work = (typeof projects)[number];
 
-/** 长图索引：七张长图并排成条。指针左右选作品，上下扫完整张图。 */
+/** 长图索引：七颗圆，指到哪颗，哪颗就拉开成一条由四段预览接成的片子，指针上下移动可以扫过。完整长图点开后看。 */
 export function Strips({
   works,
   selected,
@@ -24,6 +24,7 @@ export function Strips({
     <div
       ref={host}
       className="strips"
+      style={{ '--count': works.length } as CSSProperties}
       role="group"
       aria-label="长图索引"
       onPointerMove={(e) => {
@@ -51,16 +52,24 @@ export function Strips({
           onFocus={(e) => e.currentTarget.matches(':focus-visible') && select(work.id)}
           onClick={(e) => {
             // 触屏第一下展开，第二下打开。
-            if (touch.current && work.id !== current) return select(work.id);
+            if (
+              touch.current &&
+              work.id !== current &&
+              innerWidth >= 768 &&
+              innerWidth > innerHeight
+            )
+              return select(work.id);
             open(work, e.currentTarget.querySelector('.strip-film')!.getBoundingClientRect());
           }}
         >
           <span className="strip-film" aria-hidden>
-            {frames
-              .filter((f) => f.projectId === work.id)
-              .map((f) => (
-                <img key={f.id} src={asset(f.src)} alt="" draggable={false} loading="lazy" />
-              ))}
+            <span className="strip-reel">
+              {frames
+                .filter((f) => f.projectId === work.id)
+                .map((f) => (
+                  <img key={f.id} src={asset(f.src)} alt="" draggable={false} loading="lazy" />
+                ))}
+            </span>
           </span>
           <span className="strip-copy">
             <b style={{ '--len': work.title.length } as CSSProperties}>{work.title}</b>

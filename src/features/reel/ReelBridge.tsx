@@ -260,8 +260,8 @@ export function ReelBridge({
         onClick={() => go(true)}
         aria-label="向下滚动，进入滚动影像测试版"
       >
+        <i aria-hidden />
         滚动影像（测试版）
-        <Icon name="down" size={18} />
       </button>
       {entering && (
         <div className="film-aperture" inert={!active}>

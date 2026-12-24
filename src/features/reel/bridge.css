@@ -27,12 +27,12 @@
   align-items: center;
   gap: 10px;
   z-index: 14;
-  color: var(--paper);
+  color: var(--moon);
   font: 600 15px/1 var(--sans);
 }
 .film-entry {
   left: 50%;
-  bottom: calc(max(26px, env(safe-area-inset-bottom)) + 62px);
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 84px);
   transform: translateX(-50%);
   min-height: 44px;
   padding: 0 16px;
@@ -43,11 +43,16 @@
 .film-entry[inert] {
   pointer-events: none;
 }
-.film-entry svg {
-  transition: translate 0.3s;
+.film-entry i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--moon);
+  box-shadow: 0 0 18px 4px #fbfbf866;
+  transition: scale 0.4s var(--out);
 }
-.film-entry:hover svg {
-  translate: 0 4px;
+.film-entry:hover i {
+  scale: 2;
 }
 .film-aperture,
 .film-zoom,

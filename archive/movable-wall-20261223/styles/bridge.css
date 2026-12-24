@@ -1,0 +1,138 @@
+.works-run {
+  height: calc(100dvh + var(--film-travel, 62dvh));
+  position: relative;
+}
+.works-run.is-list {
+  height: 100dvh;
+}
+.works-stage {
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  overflow: hidden;
+  height: 100dvh;
+  background: #000;
+}
+.works-run:not(.is-list) #scene-works {
+  opacity: var(--film-field, 1);
+  transform: translateY(calc(var(--film-lift, 0) * 1dvh));
+}
+.works-run:not(.is-list) .panorama-canvas {
+  touch-action: pan-y pinch-zoom;
+}
+.film-entry,
+.film-exit {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 14;
+  color: var(--paper);
+  font: 600 15px/1 var(--sans);
+}
+.film-entry {
+  left: 50%;
+  bottom: calc(max(26px, env(safe-area-inset-bottom)) + 62px);
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 16px;
+  white-space: nowrap;
+  text-shadow: 0 0 14px #000;
+  opacity: var(--film-ui, 1);
+}
+.film-entry[inert] {
+  pointer-events: none;
+}
+.film-entry svg {
+  transition: translate 0.3s;
+}
+.film-entry:hover svg {
+  translate: 0 4px;
+}
+.film-aperture,
+.film-zoom,
+.film-host,
+.film-load {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+.film-aperture {
+  z-index: 12;
+  overflow: hidden;
+  background: #050505;
+  opacity: var(--film-alpha);
+  clip-path: var(--film-clip);
+}
+.film-aperture[inert] {
+  pointer-events: none;
+}
+.film-zoom {
+  transform: scale(var(--film-zoom));
+}
+body[data-film='film'] .film-zoom {
+  transform: none;
+}
+.film-load {
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  animation: film-wait 0.3s 0.35s both;
+}
+@keyframes film-wait {
+  from {
+    opacity: 0;
+  }
+}
+.film-exit {
+  top: 22px;
+  left: var(--edge);
+  min-height: 44px;
+}
+.film-exit svg {
+  rotate: 180deg;
+}
+.film-host .reel-header {
+  top: 25px;
+  right: var(--edge);
+}
+.film-host .reel-menu-toggle {
+  font: 700 18px/1 var(--sans) !important;
+  letter-spacing: -0.01em;
+}
+/* 首帧时把向上的滚动交还给页面。 */
+.film-host .video-reel {
+  overscroll-behavior-y: auto;
+}
+body[data-film] :is(.site-nav, .space-dock, .flow-edge-diffusion, .flow-panorama-controls) {
+  opacity: var(--film-ui, 0) !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+body[data-film] :is(.site-nav, .space-dock, .flow-panorama-controls) * {
+  pointer-events: none !important;
+}
+body[data-film='film'] :is(.site-nav, .space-dock, .flow-panorama-controls) {
+  visibility: hidden !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-load {
+    animation: none;
+  }
+}
+@media (max-width: 767px) {
+  .film-exit {
+    top: 12px;
+  }
+  .film-host .reel-header {
+    top: 15px;
+  }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  .film-entry {
+    bottom: 26px;
+    left: auto;
+    right: calc(var(--edge) + 90px);
+    transform: none;
+  }
+}

@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import { siteConfig } from '../config/site';
 import React from 'react';
-import { sceneFor, CHAPTERS as STORY } from '../features/movable/score';
+import { sceneFor, CHAPTERS as STORY } from '../features/orb/score';
 import { drawWipe } from '../lib/wipe';
 /** @type {{ id: string; label: string; en: string }[]} */
 const CHAPTERS = [

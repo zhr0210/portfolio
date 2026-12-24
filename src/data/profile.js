@@ -10,7 +10,14 @@ const profile = {
   // { label: 'Behance', url: 'https://...' }
   skills: ['品牌与平面设计', '摄影与摄像', '剪辑与专业调色', 'AI 创意工作流'],
 };
-export { profile };
+/** 每项能力的具体范围。键与 skills 一致。 */
+const NOTES = {
+  品牌与平面设计: '长图、活动视觉、版式系统',
+  摄影与摄像: '建筑、空间、餐饮与现场',
+  剪辑与专业调色: '叙事节奏、镜头衔接、色彩',
+  'AI 创意工作流': '图像习作与影像实验',
+};
+export { profile, NOTES };
 const archiveItems = [
   {
     id: 'sonic',

@@ -6,11 +6,12 @@
 
 | 想调整什么 | 参数 | 写法 |
 | --- | --- | --- |
-| 章节大标题 | `typography.display` / `displayMobile` | CSS 长度，如 `'clamp(46px, 7.6vw, 148px)'` / `'13.2vw'` |
+| 章节大标题 | `typography.display` / `displayMobile` | CSS 长度，如 `'clamp(46px, 7.4vw, 150px)'` / `'13.4vw'` |
+| 结尾标题 | `typography.displayEnd` / `displayEndMobile` | CSS 长度；句号大小随它变化 |
 | 正文 | `typography.body` / `bodyMobile` | CSS 长度 |
 | 页面左右边距 | `layout.edge` | 默认 `'5vw'`，与英雄页文字左缘对齐 |
-| 相邻章节的滚动距离 | `layout.chapterDistance` | 默认 `165`，单位为 svh |
-| 方块墙跟随速度 | `motion.cameraDamping` | 默认 `120` 毫秒，数值越小越快 |
+| 滚动节奏 | `layout.chapterDistance` | 总谱上每一拍的滚动距离，默认 `104`，单位为 svh；数值越大整段越慢 |
+| 光跟随滚轮的速度 | `motion.cameraDamping` | 默认 `120` 毫秒，数值越小越快 |
 | 开场、页面切换、全景出现速度 | `motion.openingDuration` / `spaceDuration` / `screenBoot` | 毫秒，数值越大越慢 |
 | 全景到影像的滚动距离 | `motion.filmTravel` | 默认 `62`，单位为 dvh |
 | 影像转场跟随速度 | `motion.filmDamping` | 默认 `95` 毫秒，数值越小跟随越快 |
@@ -25,22 +26,30 @@
 
 小屏、竖屏平板和矮屏另有布局，规则写在各 CSS 文件末尾的 `@media` 中。调整后需同时检查桌面和手机。
 
-## 方块墙
+## 一颗光
 
-首页保留原生滚动，滚动位置决定每一帧的姿态、镜头、光和文字。方块只改变位置、朝向和所带的画面，不新建也不隐藏。静止、离开首页、打开弹窗和页面隐藏时停止绘制。
+首页保留原生滚动，滚动位置决定每一帧里光、物体、镜头和文字的状态，往回滚沿原路返回。停止滚动、离开首页、打开弹窗和页面隐藏时停止绘制；噪声球在停下后还会翻动一秒。
 
-- `src/features/movable/score.ts` 的 `STOPS` 给出每章位置，`WORK_STEP` 是每件作品占用的滚动长度，`WORK_READ` 是其中用来读长图的比例。菜单、地址和标尺都读这份数据。
-- `grid.ts` 的列数须为 7 的倍数，行数须为 4 的倍数，这样整面墙才能裂成七座长碑、每座四段切片。
-- `shaders.ts` 的 `pose(id)` 依次是英雄页、浮雕、剪辑、造字、走廊、重排、长碑、联系。改一章只改对应分支；相邻姿态的过渡由 `stage.ts` 的 `MOVES` 控制翻面方向、腾空幅度和先后错开的程度。
-- `paint.ts` 从英雄页的真实 DOM 读取文字和人像位置，画成与页面对齐的贴图。改动英雄页的滤镜或光斑后，须核对刚开始滚动时有没有跳变。
-- `PHOTOS` 列出剪辑与重排使用的图片。重排只交换方块次序，`tests/movable.test.mjs` 会检查它是一个完整排列。
-- 没有 WebGL 2 时改用静态照片，文字与入口不变。启用减少动态效果后，墙停在各章姿态上，用明暗切换。
+- `src/features/orb/score.ts` 的 `STOPS` 给出每章位置，`WORK_STEP` 是每件长图占用的滚动长度。菜单、地址和顶部月亮都读这份数据。
+- `pose.ts` 的 `layout()` 集中了各物体在桌面、竖屏和手机上的位置与大小。画面半高为 1，横向以画幅比为界。前后两个物体交接时须同位同大，`tests/orb.test.mjs` 会检查。
+- 标题逐字变粗由 `stage.ts` 的 `letters()` 控制，离光越近越粗。标题用到的汉字来自 `public/fonts/moon-sans.woff2`，这是 Noto Sans SC 可变字体的子集，字表在同目录 `moon-sans.txt`。改标题后若出现字体里没有的字，`npm test` 会列出缺字。补字分三步：把缺字加到 `moon-sans.txt` 末尾；从 [google/fonts 的 notosanssc 目录](https://github.com/google/fonts/tree/main/ofl/notosanssc)下载可变字体 `NotoSansSC[wght].ttf` 放到项目根目录（不要提交）；用 fonttools 重新生成：
+
+  ```sh
+  pip install fonttools brotli
+  pyftsubset 'NotoSansSC[wght].ttf' --text-file=public/fonts/moon-sans.txt --flavor=woff2 --layout-features= --no-hinting --desubroutinize --output-file=public/fonts/moon-sans.woff2
+  ```
+
+- 图层候选在 `assets.ts` 的 `LAYERS`。替换图片时使用 1024×1024 透明 WebP，三层按「天、山、人」由远到近叠放。
+- 更换长图后，需要重做对应的 `public/images/orb/roll-N.webp`：长图缩到 512 像素宽，等分四段并排，`ratio` 填原图高宽比。
+- 没有 WebGL 2 时改用静态图片，文字与入口不变；星球用 `planet.webp`，换全景后需重新截取。启用减少动态效果后，画面停在各章姿态上，用明暗切换。
 
 影像在 `src/features/reel/video-reel.config.js` 配置。替换 DEMO 时同步更新海报、演示标记和素材记录。独立验证见[影像实验说明](../experiments/ai-video/README.md)。
 
 ## 添加作品与联系方式
 
-作品在 `src/data/projects.js`：`title` 为中文标题，`en` 为英文标题，`decision` 是精选作品下的设计取舍，`description` 为详情介绍，`image` 为完整作品，`cover` 为预览图。素材放入 `public/images/`，路径从 `/images/` 开始。`frames` 是全景使用的预览片段，ID 从 0 连续排列，当前图集最多容纳 32 个片段。
+作品在 `src/data/projects.js`：`title` 为中文标题，`en` 为英文标题，`decision` 是精选作品下的设计取舍，`description` 为详情介绍，`image` 为完整作品，`cover` 为预览图。素材放入 `public/images/`，路径从 `/images/` 开始。`frames` 是全景使用的预览片段，ID 从 0 连续排列，当前图集最多容纳 32 个片段，已用 28 个。
+
+每件作品还要有一条首页长卷：按上文生成 `public/images/orb/roll-N.webp`，并在 `src/features/orb/assets.ts` 的 `STRIPS` 末尾加一项（`src`、原图高宽比 `ratio`、底色 `tone`），顺序与 `projects.js` 一致。作品数量由这份列表决定，滚动长度会自动增加；增减作品后同步修改界面里「七件作品」等文字。
 
 联系方式和简历在 `src/data/profile.js`。填写真实的邮箱和简历地址；联系表单生成邀约文字或邮件草稿，不自动发送。
 
