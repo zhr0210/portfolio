@@ -44,6 +44,7 @@ const SCREENS = [
   [1024, 1366],
   [844, 390],
   [390, 844],
+  [320, 568],
 ];
 
 test('Every chapter stop shows its own copy at full strength and nothing else', () => {
@@ -84,7 +85,7 @@ test('Old addresses still resolve and unknown ones do not', () => {
 for (const [w, h] of SCREENS)
   test(`The circle never jumps or leaves the picture: ${w}×${h}`, () => {
     const a = w / h,
-      plan = layout(a),
+      plan = layout(a, a < 0.8, h < (a < 0.8 ? 700 : 480)),
       dot = { x: -0.2 * a, y: -0.1, r: 0.05 };
     let last = discAt(0, a, plan, dot);
     const start = heroOrb(a, plan.small);

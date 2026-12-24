@@ -576,6 +576,23 @@
   }
 }
 
+/* 竖着的小手机 */
+@media (max-aspect-ratio: 4/5) and (max-height: 699px) {
+  .beat:is(.beat-lens, .beat-cut, .beat-grade, .beat-dream) h2 {
+    font-size: 10.5vw;
+    margin-bottom: 8px;
+  }
+  .caption h2 {
+    font-size: 13vw;
+  }
+  .beat p {
+    line-height: 1.55;
+  }
+  .f-scale {
+    display: none;
+  }
+}
+
 /* 横放的手机与很矮的窗口 */
 @media (max-height: 540px) and (min-width: 600px) {
   .f-scale {

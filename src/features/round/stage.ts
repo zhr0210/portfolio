@@ -111,7 +111,7 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     h = innerHeight,
     aspect = w / h,
     phone = w < 768,
-    plan: Layout = layout(aspect, phone, h < 480),
+    plan: Layout = layout(aspect, phone, h < (aspect < 0.8 ? 700 : 480)),
     span = 1,
     quality = 1;
   // 每张画面的像素数。横竖比与作品封面一致。
@@ -225,7 +225,7 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     h = nh;
     aspect = w / h;
     phone = w < 768;
-    plan = layout(aspect, phone, h < 480);
+    plan = layout(aspect, phone, h < (aspect < 0.8 ? 700 : 480));
     if (stage) {
       const limit = phone ? 2_600_000 : 5_200_000;
       stage.resize(w, h, Math.min(devicePixelRatio || 1, 2, Math.sqrt(limit / (w * h))) * quality);
@@ -250,7 +250,7 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       left: edge,
       right: w - edge,
       top: low ? 64 : Math.max(84, h * 0.115),
-      bottom: h - (low ? 20 : plan.phone ? h * 0.17 : h * 0.13),
+      bottom: h - (low ? 20 : plan.phone ? Math.max(118, h * 0.17) : h * 0.13),
     };
     em = fit(PASSAGE.text, PASSAGE.head, page, (plan.type.r * h) / 2 + 14, plan.phone ? 34 : 64);
     face = getComputedStyle(period).fontFamily;

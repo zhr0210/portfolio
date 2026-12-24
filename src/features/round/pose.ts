@@ -18,27 +18,32 @@ export function layout(aspect: number, small = aspect < 0.8, low = false) {
     phone = a < 0.8,
     narrow = a < 1.25;
   const right = (narrow ? 0.4 : 0.42) * a;
-  const cap = (v: number, k: number) => Math.min(low ? v * 0.88 : v, a * k);
-  const y = low ? -0.09 : 0;
+  const cap = (v: number, k: number) => Math.min(low ? v * (phone ? 0.78 : 0.88) : v, a * k);
+  const y = low ? -0.09 : 0,
+    up = low ? 0.4 : 0.27;
   return {
     phone,
     small,
     low,
     type: { r: phone ? 0.17 : cap(0.31, 0.24) },
-    lens: { x: phone ? 0 : right, y: phone ? 0.27 : y, r: phone ? cap(0.42, 0.8) : cap(0.74, 0.5) },
-    cut: { x: phone ? 0 : right, y: phone ? 0.27 : y, r: phone ? cap(0.26, 0.5) : cap(0.43, 0.29) },
+    lens: { x: phone ? 0 : right, y: phone ? up : y, r: phone ? cap(0.42, 0.8) : cap(0.74, 0.5) },
+    cut: { x: phone ? 0 : right, y: phone ? up : y, r: phone ? cap(0.26, 0.5) : cap(0.43, 0.29) },
     grade: {
       x: phone ? 0 : right,
-      y: phone ? 0.27 : y,
+      y: phone ? up : y,
       r: phone ? cap(0.3, 0.58) : cap(0.52, 0.35),
     },
     dream: {
       x: phone ? 0 : right,
-      y: phone ? 0.25 : y,
+      y: phone ? up - 0.02 : y,
       r: phone ? cap(0.235, 0.5) : cap(0.39, 0.235),
     },
-    plate: { x: phone ? 0 : right, y: phone ? 0.27 : y, r: phone ? cap(0.4, 0.8) : cap(0.74, 0.5) },
-    ball: { x: 0, y: phone ? 0.16 : 0.03, r: phone ? cap(0.42, 0.84) : cap(0.72, 0.46) },
+    plate: { x: phone ? 0 : right, y: phone ? up : y, r: phone ? cap(0.4, 0.8) : cap(0.74, 0.5) },
+    ball: {
+      x: 0,
+      y: phone ? (low ? 0.26 : 0.16) : 0.03,
+      r: phone ? cap(0.42, 0.84) : cap(0.72, 0.46),
+    },
   };
 }
 export type Layout = ReturnType<typeof layout>;
@@ -124,8 +129,8 @@ export const COVER = 640 / 820;
 export function printAt(index: number, a: number, l: Layout): Rect {
   const w = WALL[clamp(index, 0, WALL.length - 1)];
   if (l.phone) {
-    const h = Math.min(0.46, (a * 0.74) / COVER);
-    return { x: w.x * a * 0.34, y: 0.3, w: h * COVER, h };
+    const h = Math.min(l.low ? 0.37 : 0.46, (a * 0.74) / COVER);
+    return { x: w.x * a * 0.34, y: l.low ? 0.4 : 0.3, w: h * COVER, h };
   }
   const h = Math.min(l.low ? w.h * 0.88 : w.h, (a * 0.36) / COVER);
   return { x: w.x * a, y: l.low ? w.y - 0.08 : w.y, w: h * COVER, h };
