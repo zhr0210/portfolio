@@ -6,20 +6,20 @@ import {
   CustomBlending,
   DataTexture,
   DoubleSide,
-  FloatType,
+  DataUtils,
+  HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
   LinearSRGBColorSpace,
   Matrix3,
   Mesh,
-  NearestFilter,
   NoColorSpace,
   OneFactor,
   OneMinusSrcAlphaFactor,
   PerspectiveCamera,
   PlaneGeometry,
   Points,
-  RedFormat,
+  RGFormat,
   Scene,
   ShaderMaterial,
   Texture,
@@ -29,14 +29,13 @@ import {
   WebGLRenderer,
 } from 'three';
 import * as shaders from './glsl';
-import { BARS } from './grade';
 import { noise, type Cloud } from './pixels';
-import { FRAMES } from './score';
+import { GRID, SPAN } from './glyph';
 
 /** 相机放在这里时，z = 0 平面的画面半高正好是 1。 */
 export const EYE = 3.4;
 export const DECK = 5; // 同时画出来的联想图张数
-export const SIDES = 3;
+export const DENTS = 10; // 材质球上同时留得住的坑
 
 type Uniforms = Record<string, { value: unknown }>;
 export type Quad = Mesh<PlaneGeometry, ShaderMaterial>;
@@ -81,19 +80,30 @@ export function texture(image: TexImageSource, { mips = true, anisotropy = 1 } =
   return t;
 }
 
+/** 两个字的底稿放进一张贴图：红是第一个字，绿是第二个。 */
+export function spell(first: Float32Array, second: Float32Array) {
+  const data = new Uint16Array(first.length * 2);
+  for (let i = 0; i < first.length; i++) {
+    data[i * 2] = DataUtils.toHalfFloat(first[i]);
+    data[i * 2 + 1] = DataUtils.toHalfFloat(second[i]);
+  }
+  const t = new DataTexture(data, GRID, GRID, RGFormat, HalfFloatType);
+  t.minFilter = t.magFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 const v = (value: unknown) => ({ value });
 
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera((Math.atan(1 / EYE) * 360) / Math.PI, 1, 0.1, 30);
   readonly orb: Quad;
-  readonly lens: Quad;
-  readonly wheel: Quad;
+  readonly form: Quad;
+  readonly matter: Quad;
   readonly deck: Quad[];
-  readonly sides: Quad[];
   readonly prints: Quad[];
   readonly cloud: Points<BufferGeometry, ShaderMaterial>;
-  readonly bars: DataTexture;
   readonly anisotropy: number;
   private readonly scene = new Scene();
   private readonly quad = new PlaneGeometry(2, 2);
@@ -120,37 +130,26 @@ export class Stage {
       uHalo: v(1),
       uPower: v(1),
     });
-    this.lens = this.add(shaders.lens, 1, {
-      uMap: v(blank()),
-      uDepth: v(blank()),
-      uReach: v(1.04),
-      uOpen: v(1),
-      uWhite: v(1),
-      uBlur: v(0),
-      uFocus: v(0.5),
+    this.form = this.add(shaders.form, 2, {
+      uSpell: v(blank()),
+      uNext: v(blank()),
+      uMorph: v(0),
+      uReach: v(3),
       uFade: v(1),
-      uRim: v(1),
-      uReady: v(0),
-      uTilt: v(new Vector2()),
+      uGrow: v(1),
+      uSpan: v(SPAN),
+      uView: v(new Vector2()),
+      uLamp: v(new Vector3(1.5, 3, 3)),
     });
-    this.bars = new DataTexture(new Float32Array(BARS), BARS, 1, RedFormat, FloatType);
-    this.bars.minFilter = this.bars.magFilter = NearestFilter;
-    this.wheel = this.add(shaders.wheel, 2, {
-      uAtlas: v(blank()),
-      uBars: v(this.bars),
-      uReach: v(1.72),
-      uTurn: v(0),
-      uFrame: v(0),
-      uRing: v(0),
-      uUnroll: v(0),
-      uBarsOn: v(0),
+    this.matter = this.add(shaders.matter, 2, {
+      uReach: v(1.4),
+      uKind: v(0),
       uFade: v(1),
-      uReady: v(0),
-      uCols: v(6),
-      uRows: v(4),
-      uCount: v(FRAMES),
-      uSpeed: v(0),
-      uTint: v(new Vector2()),
+      uFlow: v(0),
+      uWave: v(0),
+      uBorn: v(1),
+      uDent: v(Array.from({ length: DENTS }, () => new Vector4(0, 0, 1, 0))),
+      uHand: v(new Vector4(0, 0, 1, 0)),
     });
     this.deck = Array.from({ length: DECK }, () =>
       this.add(shaders.card, 10, {
@@ -163,17 +162,16 @@ export class Stage {
         uFade: v(1),
       }),
     );
-    const picture = () => ({
-      uMap: v(blank()),
-      uRect: v(new Vector4()),
-      uZ: v(0),
-      uFade: v(0),
-      uDim: v(1),
-      uBrush: v(0),
-      uPointer: v(new Vector3()),
-    });
-    this.sides = Array.from({ length: SIDES }, () => this.add(shaders.print, 50, picture()));
-    this.prints = [0, 1].map(() => this.add(shaders.print, 70, picture()));
+    this.prints = [0, 1].map(() =>
+      this.add(shaders.print, 70, {
+        uMap: v(blank()),
+        uRect: v(new Vector4()),
+        uFade: v(0),
+        uBrush: v(0),
+        uWide: v(0),
+        uPointer: v(new Vector3()),
+      }),
+    );
 
     const g = new BufferGeometry();
     const seed = Float32Array.from({ length: count }, (_, i) => noise(i + 11));
@@ -188,6 +186,7 @@ export class Stage {
           uSizeTo: v(0.01),
           uScreen: v(800),
           uBrush: v(0),
+          uWide: v(0),
           uFlat: v(1),
           uFade: v(1),
           uPlaceFrom: v(new Vector4()),
@@ -244,7 +243,7 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
   }
   destroy() {
-    const gone = new Set<{ dispose(): void }>([this.bars]);
+    const gone = new Set<{ dispose(): void }>();
     this.scene.traverse((o) => {
       const mesh = o as Quad;
       if (!mesh.geometry) return;

@@ -4,10 +4,8 @@ import Opening from './components/Opening.jsx';
 import Hero from './components/Hero.jsx';
 import Panorama from './components/Panorama.jsx';
 import Story from './features/round/Story';
-import WorkReader from './features/reader/WorkReader';
 import { SpaceDock } from './components/SpaceDock';
 import { ContactDialog, ResumeDialog } from './components/Dialogs';
-import { projects } from './data/projects.js';
 import { useSequence } from './hooks/useSequence.js';
 
 function App() {
@@ -17,7 +15,7 @@ function App() {
   const [space, setSpace] = React.useState('about'),
     [chapter, setChapter] = React.useState('hero'),
     [view, setView] = React.useState('sphere');
-  // 子页面：{ kind, from, work }。from 是触发它的物体在屏幕上的位置。
+  // 子页面：{ kind, from }。from 是触发它的物体在屏幕上的位置。
   const [sheet, setSheet] = React.useState(null);
   const close = React.useCallback(() => setSheet(null), []);
   useSequence({
@@ -67,7 +65,6 @@ function App() {
               reduced={reduced}
               onResume={() => setSheet({ kind: 'resume' })}
               onContact={(from) => setSheet({ kind: 'contact', from })}
-              onWork={(work, from) => setSheet({ kind: 'work', work, from })}
             />
           </div>
         </div>
@@ -86,16 +83,6 @@ function App() {
       <SpaceDock space={space} />
       <canvas id="space-curtain" className="space-curtain" aria-hidden />
       <Opening reduced={reduced} />
-      {sheet?.kind === 'work' && (
-        <WorkReader
-          work={sheet.work}
-          from={sheet.from}
-          works={projects}
-          reduced={reduced}
-          onWork={(work) => setSheet({ kind: 'work', work })}
-          onClose={close}
-        />
-      )}
       {sheet?.kind === 'contact' && <ContactDialog from={sheet.from} onClose={close} />}
       {sheet?.kind === 'resume' && <ResumeDialog onClose={close} />}
     </div>

@@ -1,5 +1,3 @@
-import { projects } from '../../data/projects.js';
-
 /** 联想图：每张图里的圆都在正中，半径是短边的 300/1024。shape 决定图框。 */
 export type Shape = 's' | 't' | 'w';
 export const CARDS: { id: string; name: string; shape: Shape }[] = [
@@ -40,27 +38,72 @@ export const HALF: Record<Shape, readonly [number, number]> = {
   t: [512 / 300, 700 / 300],
   w: [700 / 300, 512 / 300],
 };
-/** 最后一张不是生成的：《春馔》里的潮式鱼饭卷。 */
-export const PLATE = { src: '/images/round/plate.webp' };
+/** 拆开白光时用到的颜色，取自这几张联想图。 */
+export const PRISM = [
+  'bubble',
+  'umbrella',
+  'orange',
+  'sun',
+  'clock',
+  'onsen',
+  'jelly',
+  'window',
+  'wheel',
+  'lantern',
+  'tunnel',
+  'pearl',
+];
 
-/** 镜头对着的照片，取自《启幕大促》。focus 是一开始对焦的位置。 */
-export const SHOT = {
-  src: '/images/round/shot.webp',
-  depth: '/images/round/shot-depth.webp',
-  focus: [0.62, 0.5] as const,
-};
-/** 片盘上的二十四格，from 是每一格出自第几件作品。最后一格留给调色。 */
-export const REEL = {
-  src: '/images/round/reel.webp',
-  small: '/images/round/m/reel.webp',
-  cols: 6,
-  from: [3, 3, 2, 3, 3, 7, 7, 7, 7, 5, 5, 7, 7, 1, 1, 3, 2, 4, 2, 1, 2, 3, 3, 2],
-};
-
-/** 排版一章的正文：标题之后，是七件作品各自的设计理由。 */
-const HEADLINE = '排版，是让路。';
-export const PASSAGE = {
-  text: HEADLINE + projects.map((p) => p.decision).join(''),
-  head: [...HEADLINE].length,
-  headline: HEADLINE,
-};
+/** 还没发生的设计。画面由 AI 生成，想法不是任何客户的项目。 */
+export const LATER_LIST = [
+  {
+    id: 'poster',
+    year: '2028',
+    name: '会谢的海报',
+    text: '展览开幕那天它开花，闭幕那天谢掉。不用派人去撕。',
+  },
+  {
+    id: 'peel',
+    year: '2031',
+    name: '剥开就是说明书',
+    text: '说明书印在橘子皮上，剥完刚好读完。没有盒子，也没有要扔的东西。',
+  },
+  {
+    id: 'moon',
+    year: '2035',
+    name: '月球航站楼',
+    text: '那里的一个白天有地球上两个星期长，影子走得很慢，正好拿来指路。',
+  },
+  {
+    id: 'dusk',
+    year: '2039',
+    name: '瓶装的傍晚',
+    text: '日落后第七分钟的那种蓝，装瓶，当晚用完。',
+  },
+  {
+    id: 'chair',
+    year: '2043',
+    name: '自己去晒太阳的椅子',
+    text: '你坐不坐，它都要去。',
+  },
+  {
+    id: 'cat',
+    year: '2047',
+    name: '给猫用的界面',
+    text: '只有一个按钮，按了什么也不会发生。试用的猫都很满意。',
+  },
+  {
+    id: 'phone',
+    year: '2060',
+    name: '最后一块屏幕',
+    text: '展签上写着：从前的人，每天低头看它好几个小时。',
+  },
+] as const;
+/** 五种材质，各有各的反应。 */
+export const MATTERS = [
+  { name: '果冻', text: '碰一下，要晃很久。' },
+  { name: '毛球', text: '怕生，手一靠近就躲。' },
+  { name: '水银', text: '黏人，你去哪儿它鼓到哪儿。' },
+  { name: '陶土', text: '记仇，按过的坑都留着。' },
+  { name: '石头', text: '不理你。' },
+];

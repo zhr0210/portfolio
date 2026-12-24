@@ -3,35 +3,47 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
 import {
+  BREAK,
   CHAPTERS,
   DREAM,
   END,
-  FRAMES,
+  FORM,
+  LATER,
+  LATER_END,
+  MATTER_STOPS,
   SCENES,
   STOPS,
-  WORKS,
-  WORKS_AT,
-  WORKS_END,
+  WALL,
   chapterFor,
   dreamAt,
   follow,
   fromEdge,
-  irisAt,
+  laterStop,
+  matterAt,
   pixelsAt,
   playing,
   presence,
-  reelAt,
   rest,
   sceneAt,
   sceneFor,
+  turnAt,
   weight,
-  workStop,
 } from '../src/features/round/score.ts';
-import { beadAt, discAt, finaleAt, heroOrb, layout, printAt } from '../src/features/round/pose.ts';
-import { fit, flow } from '../src/features/round/typeset.ts';
-import { ball, disc, palette, sheet, spark } from '../src/features/round/pixels.ts';
-import { BARS, spectrum, tone } from '../src/features/round/grade.ts';
-import { CARDS, HALF, PASSAGE, PLATE, REEL, SHOT } from '../src/features/round/assets.ts';
+import {
+  SEED_R,
+  discAt,
+  finaleAt,
+  heroOrb,
+  isWide,
+  lampOf,
+  layout,
+  printAt,
+} from '../src/features/round/pose.ts';
+import { GRID, SPAN, bridge, distance, twoOf } from '../src/features/round/glyph.ts';
+import { RULES, TALL, print, wall } from '../src/features/round/poster.ts';
+import { ball, palette, sheet, spark } from '../src/features/round/pixels.ts';
+import { CARDS, HALF, LATER_LIST, MATTERS, PRISM } from '../src/features/round/assets.ts';
+import { moonAt, moons } from '../src/features/round/rail.ts';
 import { projects } from '../src/data/projects.js';
 import { NOTES, profile } from '../src/data/profile.js';
 import { dialRatio, frameWindow, splitTitle } from '../src/features/reader/map.ts';
@@ -58,8 +70,8 @@ test('Every chapter stop shows its own copy at full strength and nothing else', 
   }
   for (const [id] of CHAPTERS) assert.ok(id in STOPS);
   assert.ok(SCENES.every((id, i) => !i || STOPS[id] > STOPS[SCENES[i - 1]]));
-  assert.equal(chapterFor('grade'), 'type');
-  assert.equal(chapterFor('color'), 'pieces');
+  assert.equal(chapterFor('matter'), 'form');
+  assert.equal(chapterFor('light'), 'later');
 });
 test('With reduced motion the picture always belongs to the chapter being read', () => {
   for (let p = 0; p <= END; p += 0.01)
@@ -74,9 +86,9 @@ test('The first frame of the light uses the same width rule as the hero page', (
 });
 test('Old addresses still resolve and unknown ones do not', () => {
   assert.equal(sceneFor('profile'), 'me');
-  assert.equal(sceneFor('method'), 'type');
+  assert.equal(sceneFor('method'), 'form');
   assert.equal(sceneFor('ai'), 'dream');
-  assert.equal(sceneFor('evidence'), 'pieces');
+  assert.equal(sceneFor('evidence'), 'later');
   assert.equal(sceneFor('footer'), 'contact');
   // works 是作品空间的地址，不归首页管。
   for (const id of ['', 'works', 'constructor', null, 3]) assert.equal(sceneFor(id), null);
@@ -87,14 +99,17 @@ for (const [w, h] of SCREENS)
     const a = w / h,
       plan = layout(a, a < 0.8, h < (a < 0.8 ? 700 : 480)),
       dot = { x: -0.2 * a, y: -0.1, r: 0.05 };
-    let last = discAt(0, a, plan, dot);
+    const disc = (p) => discAt(p, a, plan, dot, turnAt(p));
+    let last = disc(0);
     const start = heroOrb(a, plan.small);
     assert.deepEqual([last.x, last.y, last.r], [start.x, start.y, start.r]);
-    // 主圆从英雄页一直走到真盘子，之后由像素接手。
-    for (let p = 0.005; p <= 10.2; p += 0.005) {
-      const now = discAt(p, a, plan, dot);
-      for (const key of ['x', 'y', 'r'])
-        assert.ok(Math.abs(now[key] - last[key]) < 0.12, `${key} jumps at ${p.toFixed(2)}`);
+    // 主圆从英雄页走到空白的圆，之后由像素接手。中间一段由海报自己画圆。
+    for (let p = 0.005; p <= BREAK.from; p += 0.005) {
+      const now = disc(p);
+      const handed = p > WALL.flood && last.r === plan.flood.r;
+      if (!handed)
+        for (const key of ['x', 'y', 'r'])
+          assert.ok(Math.abs(now[key] - last[key]) < 0.12, `${key} jumps at ${p.toFixed(2)}`);
       assert.ok(now.r > 0);
       if (p > 0.92) {
         assert.ok(Math.abs(now.x) + now.r <= a * 1.02, `off screen at ${p.toFixed(2)}`);
@@ -102,48 +117,44 @@ for (const [w, h] of SCREENS)
       }
       last = now;
     }
+    // 灯走到铺满屏幕的那张海报时，大小正好是海报里的圆。
+    const seed = disc(WALL.flood - 0.001);
+    assert.ok(Math.abs(seed.r - 2 * SEED_R * Math.max(a, 1 / TALL)) < 1e-6 && seed.x === 0);
+    assert.deepEqual(disc(WALL.to + 0.001), { ...plan.matter });
     const end = finaleAt(END, a, plan, dot);
     assert.ok(Math.abs(end.x - dot.x) + Math.abs(end.y - dot.y) + Math.abs(end.r - dot.r) < 1e-6);
-    for (let i = 0; i < WORKS; i++) {
+    for (let i = 0; i < LATER; i++) {
       const r = printAt(i, a, plan);
-      assert.ok(Math.abs(r.x) + r.w <= a && Math.abs(r.y) + r.h <= 1, `work ${i}`);
+      assert.ok(Math.abs(r.x) + r.w <= a && Math.abs(r.y) + r.h <= 1, `design ${i}`);
     }
   });
-test('The white bead starts on the lens ring and grows back into the whole circle', () => {
-  const plan = layout(16 / 9),
-    dot = { x: 0, y: 0, r: 0.05 };
-  const at = (p, tint = { x: 0.4, y: 0.2 }) => {
-    const d = discAt(p, 16 / 9, plan, dot);
-    return [beadAt(p, d, tint, plan), d];
-  };
-  const [bead, lens] = at(STOPS.lens);
-  assert.ok(bead.on && Math.hypot(bead.x - lens.x, bead.y - lens.y) > lens.r);
-  const [puck, grade] = at(STOPS.grade);
-  assert.ok(Math.abs(puck.x - grade.x - 0.4 * grade.r) < 1e-9);
-  const [full, d] = at(7.7);
-  assert.ok(Math.abs(full.r - d.r) < 1e-9 && Math.abs(full.x - d.x) < 1e-9);
+test('The sculpture turns from one glyph to the other and pauses at the corner', () => {
+  assert.equal(turnAt(FORM.front), 0);
+  assert.equal(turnAt(STOPS.form), 0.5);
+  assert.equal(turnAt(FORM.side), 1);
+  const plan = layout(16 / 9);
+  const left = lampOf(0, plan),
+    right = lampOf(1, plan);
+  assert.ok(left.x < plan.form.x && right.x > plan.form.x);
 });
-test('The blades shut before the photo appears, and open past the rim before the cut', () => {
-  assert.ok(irisAt(3.3) > 1 && irisAt(4.7) > 1);
-  assert.ok(irisAt(3.66) < 0.05);
-  assert.ok(irisAt(STOPS.lens) > 0.6 && irisAt(STOPS.lens) < 0.9);
-});
-test('The reel and the picture stack only ever run forward and end on their last frame', () => {
+test('Each material has a place to rest and the card stack only runs forward', () => {
+  assert.equal(MATTER_STOPS.length, MATTERS.length);
+  MATTER_STOPS.forEach((p, i) => {
+    assert.equal(matterAt(p), i);
+    assert.equal(sceneAt(p), 'matter');
+  });
   const count = CARDS.length + 1;
-  let frame = 0,
-    card = 0;
-  for (let p = 4.7; p < 10.4; p += 0.01) {
-    assert.ok(reelAt(p) >= frame && dreamAt(p, count) >= card - 1e-9);
-    frame = reelAt(p);
+  let card = 0;
+  for (let p = 8.6; p < BREAK.from; p += 0.01) {
+    assert.ok(dreamAt(p, count) >= card - 1e-9);
     card = dreamAt(p, count);
   }
-  assert.equal(frame, FRAMES - 1);
   assert.equal(card, count);
   assert.equal(dreamAt(DREAM.to, count), count - 1);
 });
-test('Pixels move from plate to sphere to every work in order without skipping back', () => {
+test('Pixels move from white light to every imagined design in order without skipping back', () => {
   let last = 0;
-  for (let p = 10; p <= END; p += 0.01) {
+  for (let p = 11; p <= END; p += 0.01) {
     const { from, to, t } = pixelsAt(p);
     assert.ok(t >= 0 && t <= 1 && to - from >= 0 && to - from <= 1);
     const now = from + (to - from) * t;
@@ -151,44 +162,91 @@ test('Pixels move from plate to sphere to every work in order without skipping b
     assert.ok(now - last < 0.12, `jump at ${p.toFixed(2)}`);
     last = now;
   }
-  assert.equal(last, WORKS + 2);
-  for (let i = 0; i < WORKS; i++) {
-    assert.equal(playing(workStop(i)).index, i);
-    const { from, to, t } = pixelsAt(workStop(i));
+  assert.equal(last, LATER + 2);
+  assert.equal(LATER_LIST.length, LATER);
+  for (let i = 0; i < LATER; i++) {
+    assert.equal(playing(laterStop(i)).index, i);
+    const { from, to, t } = pixelsAt(laterStop(i));
     assert.equal(from + (to - from) * t, i + 2);
   }
-  assert.ok(WORKS_AT < WORKS_END && projects.length === WORKS);
+  assert.ok(LATER_END < END);
 });
-test('Text flows around the circle: nothing is lost, overlaps it or starts a line badly', () => {
-  for (const [w, h, r] of [
-    [1296, 560, 125],
-    [350, 520, 66],
-  ]) {
-    const page = { left: 20, right: 20 + w, top: 80, bottom: 80 + h };
-    const size = fit(PASSAGE.text, PASSAGE.head, page, r);
-    assert.ok(size > 11);
-    for (const [u, v] of [
-      [0.5, 0.5],
-      [0.1, 0.3],
-      [0.95, 0.8],
-      [-1, 0],
-    ]) {
-      const c = { x: page.left + w * u, y: page.top + h * v, r };
-      const slots = flow(PASSAGE.text, PASSAGE.head, page, size, c);
-      const glyphs = [...PASSAGE.text];
-      slots.forEach((s, i) => {
-        const dx = Math.max(s.x - c.x, c.x - s.x - s.size, 0),
-          dy = Math.max(s.y - c.y, c.y - s.y - s.size, 0);
-        // 句末标点允许挂出去，汉字不许碰到圆。
-        if (!/[，。]/.test(glyphs[i]))
-          assert.ok(Math.hypot(dx, dy) >= r - 0.6, `${glyphs[i]} ${i}`);
-        if (i && s.y > slots[i - 1].y)
-          assert.ok(!/[，。]/.test(glyphs[i]), `line starts with ${i}`);
-      });
-    }
+test('The navigation dots land on the start of their chapters', () => {
+  moons.forEach((m, i) => {
+    assert.equal(sceneAt(moonAt(i / (moons.length - 1)) * END), m.id);
+    assert.ok(m.from < m.to);
+  });
+});
+test('A glyph becomes a signed distance and never leaves an empty row', () => {
+  const ink = new Float32Array(GRID * GRID);
+  // 上下两条横，中间空着：另一个字会在这里被切断。
+  for (const [from, to] of [
+    [40, 60],
+    [190, 210],
+  ])
+    for (let y = from; y < to; y++) for (let x = 60; x < 190; x++) ink[y * GRID + x] = 1;
+  const field = distance(ink),
+    at = (x, y, f = field) => f[y * GRID + x];
+  assert.ok(at(125, 50) < 0 && at(125, 120) > 0);
+  const unit = (SPAN * 2) / GRID;
+  assert.ok(Math.abs(at(125, 80) - 20 * unit) < unit * 1.5, 'distance is in glyph units');
+  const whole = distance(bridge(ink)),
+    pad = Math.ceil((GRID * (1 - 1 / SPAN)) / 2) + 1;
+  for (let y = pad; y < GRID - pad; y++) {
+    let solid = false;
+    for (let x = 0; x < GRID; x++) if (at(x, y, whole) < 0) solid = true;
+    assert.ok(solid, `row ${y} is empty`);
   }
-  assert.equal([...PASSAGE.text].slice(0, PASSAGE.head).join(''), PASSAGE.headline);
-  for (const p of projects) assert.ok(PASSAGE.text.includes(p.decision));
+  assert.deepEqual(bridge(new Float32Array(GRID * GRID)), new Float32Array(GRID * GRID));
+  assert.deepEqual(twoOf(' 未 来的 '), ['未', '来']);
+  assert.deepEqual(twoOf('👨‍👩‍👧A'), ['👨‍👩‍👧', 'A']);
+  assert.deepEqual(twoOf('   '), []);
+});
+/** 记下画了什么，不真的画。 */
+function recorder() {
+  const log = [];
+  const pen = new Proxy(
+    {},
+    {
+      get: (_, key) =>
+        key === 'log'
+          ? log
+          : (...args) => {
+              log.push([key, ...args.filter((v) => typeof v === 'number')]);
+            },
+      set: (_, key, value) => {
+        log.push([key, value]);
+        return true;
+      },
+    },
+  );
+  return pen;
+}
+test('Every poster rule redraws when the circle moves and never draws a broken number', () => {
+  const one = wall(16, 3, 5, 9),
+    two = wall(16, 4, 5, 9);
+  assert.ok(one[5].rule === 0 && one[9].rule === 0);
+  assert.ok(one.some((p, i) => p.rule !== two[i].rule || p.inks !== two[i].inks));
+  assert.ok(one.every((p, i) => i === 5 || i === 9 || p.rule > 0));
+  RULES.forEach((rule, i) => {
+    const poster = { ...one[0], rule: i };
+    const draw = (x, y) => {
+      const pen = recorder();
+      print(pen, poster, x, y);
+      for (const [name, ...args] of pen.log)
+        for (const v of args)
+          if (typeof v === 'number') assert.ok(Number.isFinite(v), `${rule.name} ${name}`);
+      return JSON.stringify(pen.log);
+    };
+    assert.notEqual(draw(0.3, 0.4), draw(0.7, 1), rule.name);
+    for (const [x, y] of [
+      [0, 0],
+      [1, TALL],
+      [0.5, TALL / 2],
+    ])
+      draw(x, y);
+    assert.equal(draw(0.4, 0.6), draw(0.4, 0.6), `${rule.name} is not stable`);
+  });
 });
 test('Every cloud holds the same pixels, sorted from dark to light', () => {
   const cols = 20,
@@ -197,7 +255,7 @@ test('Every cloud holds the same pixels, sorted from dark to light', () => {
   const data = new Uint8ClampedArray(count * 4).map((_, i) => (i * 73) % 256);
   const list = [
     sheet(data, cols, rows),
-    disc(data, cols, count),
+    sheet(data, rows, cols),
     ball([sheet(data, cols, rows)], count),
     spark(count),
   ];
@@ -213,16 +271,6 @@ test('Every cloud holds the same pixels, sorted from dark to light', () => {
     assert.ok(Math.min(...along) < -0.8 && Math.max(...along) > 0.8, `axis ${axis}`);
   }
   assert.equal(palette(data).length, 5);
-});
-test('Grading pushes highlights towards the chosen colour and leaves the neutral look alone', () => {
-  assert.deepEqual(tone([0.5, 0.5, 0.5], { x: 0, y: 0 }), [0.5, 0.5, 0.5]);
-  const bright = tone([0.8, 0.8, 0.8], { x: 0.9, y: 0 }),
-    dark = tone([0.1, 0.1, 0.1], { x: 0.9, y: 0 });
-  assert.ok(bright[0] > bright[2] && dark[0] < dark[2]);
-  const red = new Uint8ClampedArray([200, 30, 30, 255]);
-  const bars = spectrum(red, { x: 0, y: 0 });
-  assert.equal(bars.length, BARS);
-  assert.equal(bars.indexOf(Math.max(...bars)), 0);
 });
 test('Following is frame-rate independent, bounded and reaches its goal', () => {
   const run = (dt) => {
@@ -287,14 +335,16 @@ test('Images, notes and headline glyphs behind the stage all exist', () => {
   const at = (p) => new URL('../public' + p, import.meta.url);
   const list = [
     ...CARDS.flatMap((c) => [`/images/round/${c.id}.webp`, `/images/round/m/${c.id}.webp`]),
-    ...[PLATE.src, SHOT.src, SHOT.depth, REEL.src, REEL.small],
+    ...LATER_LIST.flatMap((c) => [`/images/later/${c.id}.webp`, `/images/later/m/${c.id}.webp`]),
+    '/images/later/still-form.webp',
+    ...MATTERS.map((_, i) => `/images/later/still-matter-${i}.webp`),
     '/fonts/moon-sans.woff2',
   ];
   for (const path of list) assert.ok(existsSync(at(path)), path);
   assert.equal(new Set(CARDS.map((c) => c.id)).size, CARDS.length);
   assert.ok(CARDS.every((c) => HALF[c.shape]));
-  assert.equal(REEL.from.length, FRAMES);
-  assert.ok(REEL.from.every((i) => projects[i - 1]));
+  assert.ok(PRISM.every((id) => CARDS.some((c) => c.id === id)));
+  assert.equal(LATER_LIST.filter((_, i) => isWide(i)).length, 3);
   for (const skill of profile.skills) assert.ok(NOTES[skill], skill);
   // 直接读字体文件：只改了字表、忘了重新生成时也能发现。
   const glyphs = covered(readFileSync(at('/fonts/moon-sans.woff2')));
@@ -308,7 +358,8 @@ test('Images, notes and headline glyphs behind the stage all exist', () => {
       CHAPTERS.map((c) => c[1]),
       projects.map((p) => p.title),
       CARDS.map((c) => c.name),
-      PASSAGE.text,
+      LATER_LIST.flatMap((c) => [c.name, c.text]),
+      MATTERS.flatMap((c) => [c.name, c.text]),
       profile.skills,
     )
     .join('');

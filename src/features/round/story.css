@@ -10,20 +10,17 @@
 .passage {
   pointer-events: none;
 }
-/* 竖滑留给页面滚动，横滑交给片盘、色球和光点。 */
+/* 竖滑留给页面滚动，横滑交给雕塑、色球和海报。 */
 .camera-gate {
   touch-action: pan-y pinch-zoom;
 }
-.camera-gate[data-scene='lens'] {
-  cursor: crosshair;
-}
-.camera-gate:is([data-scene='cut'], [data-scene='color'], [data-scene='grade']) {
+.camera-gate:is([data-scene='form'], [data-scene='light'], [data-scene='later']) {
   cursor: grab;
 }
-.camera-gate[data-grab]:is([data-scene='cut'], [data-scene='color'], [data-scene='grade']) {
+.camera-gate[data-grab] {
   cursor: grabbing;
 }
-.camera-gate[data-scene='dream'] {
+.camera-gate:is([data-scene='dream'], [data-scene='poster'], [data-scene='matter']) {
   cursor: pointer;
 }
 .beat {
@@ -31,6 +28,7 @@
   inset: 0;
   visibility: hidden;
   pointer-events: none;
+  outline: none;
 }
 .beat :is(button, input, label) {
   pointer-events: auto;
@@ -51,7 +49,7 @@
   font-style: normal;
   font-variation-settings: 'wght' 120;
 }
-.beat > :not(h2, .print-hit, .caption) {
+.beat > :not(h2, .caption) {
   opacity: calc(var(--w, 0) * var(--w, 0));
 }
 .beat p {
@@ -61,17 +59,17 @@
   text-wrap: pretty;
 }
 
-/* 我：一句话占满一屏，句子里的画面是活的，句号就是那个圆 */
+/* 我：一句话占满一屏，句子里的「圆」字就是那个圆 */
 .beat-me .hello {
   left: var(--edge);
   top: 50%;
   translate: 0 calc(-54% + (1 - var(--enter, 1)) * 5vh - var(--leave, 0) * 5vh);
-  font-size: min(6.5vw, 12.6vh);
-  line-height: 1.36;
+  font-size: min(8.4vw, 15.4vh);
+  line-height: 1.24;
   mix-blend-mode: normal;
   opacity: calc(var(--w, 0) * var(--w, 0));
 }
-.hello :is(.line, .phrase) {
+.hello .line {
   display: flex;
   align-items: center;
 }
@@ -80,22 +78,19 @@
   letter-spacing: -0.045em;
   margin: 0 0.08em 0 0.14em;
 }
-.hello .phrase b {
-  margin: 0;
-}
 .chip {
   position: relative;
   flex: none;
-  width: 1.5em;
-  height: 0.8em;
-  margin: 0 0.1em;
+  width: 1.9em;
+  height: 0.84em;
+  margin: 0 0.12em;
   border-radius: 1em;
   overflow: hidden;
   isolation: isolate;
   transition: width 0.7s var(--out);
 }
 .chip:is(:hover, :focus-visible) {
-  width: 2.3em;
+  width: 2.6em;
 }
 .chip img {
   position: absolute;
@@ -103,17 +98,10 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 44%;
-  animation: chip calc(var(--n) * 0.9s) steps(1) infinite;
-  animation-delay: calc(var(--i) * 0.9s - var(--n) * 0.9s);
+  scale: 1.1;
+  animation: chip 4.8s steps(1) infinite;
+  animation-delay: calc(var(--i) * 0.8s - 4.8s);
   animation-play-state: paused;
-}
-.chip-cut img {
-  animation-duration: calc(var(--n) * 0.36s);
-  animation-delay: calc(var(--i) * 0.36s - var(--n) * 0.36s);
-}
-.chip-dream img {
-  scale: 1.24;
 }
 .story[data-scene='me'] .chip img {
   animation-play-state: running;
@@ -122,16 +110,16 @@
   0% {
     z-index: 2;
   }
-  34%,
+  17%,
   100% {
     z-index: 0;
   }
 }
 .full-stop {
   display: inline-block;
-  width: 0.24em;
-  height: 0.24em;
-  margin: 0.34em 0 0 0.14em;
+  width: 0.78em;
+  height: 0.78em;
+  margin: 0.04em 0.02em 0 0.12em;
   border-radius: 50%;
 }
 .signature {
@@ -144,26 +132,22 @@
   gap: 4px 40px;
 }
 
-/* 手艺：一行小字压在底部，正文自己就是画面 */
+/* 说明：一行小字压在底部 */
 .under {
   position: absolute;
   left: var(--edge);
   bottom: 5.4dvh;
   max-width: 46em;
 }
-.under b,
-.note > b {
+.note b {
   font-weight: 640;
   color: #fff;
-}
-.under b {
-  margin-right: 1.2em;
 }
 .beat p.under,
 .note p {
   color: #d3d2cc;
 }
-.beat:is(.beat-lens, .beat-cut, .beat-grade, .beat-dream) h2 {
+.beat:is(.beat-form, .beat-poster, .beat-matter, .beat-dream) h2 {
   left: var(--edge);
   top: 15dvh;
 }
@@ -174,69 +158,6 @@
   width: min(33vw, 27em);
   font-size: var(--body);
 }
-.note > b {
-  display: block;
-  margin-bottom: 8px;
-}
-.dial {
-  display: grid;
-  grid-template-columns: 5.2em 1fr;
-  align-items: center;
-  margin-top: 14px;
-}
-.dial span {
-  font: 650 1.4em/1 var(--sans);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-.dial small {
-  font-size: 0.62em;
-  font-weight: 500;
-  color: var(--dim);
-}
-.dial input {
-  appearance: none;
-  width: 100%;
-  height: 44px;
-  margin: 0;
-  background: none;
-  cursor: ew-resize;
-  touch-action: pan-y;
-}
-.dial input::-webkit-slider-runnable-track {
-  height: 2px;
-  background: linear-gradient(90deg, #fff calc(var(--at) * 100%), #ffffff4d calc(var(--at) * 100%));
-}
-.dial input::-moz-range-track {
-  height: 2px;
-  background: #ffffff4d;
-}
-.dial input::-moz-range-progress {
-  height: 2px;
-  background: #fff;
-}
-.dial input::-webkit-slider-thumb {
-  appearance: none;
-  width: 22px;
-  height: 22px;
-  margin-top: -10px;
-  border-radius: 50%;
-  background: var(--moon);
-  transition: scale 0.25s;
-}
-.dial input::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--moon);
-}
-.dial input:active::-webkit-slider-thumb {
-  scale: 1.35;
-}
-.note .credit {
-  color: var(--dim);
-}
 .looks {
   display: flex;
   flex-wrap: wrap;
@@ -244,22 +165,36 @@
   margin-top: 10px;
 }
 
-/* 光圈刻度：数字绕着镜头排，跟开合一起转 */
-.f-scale {
-  position: absolute;
-  left: 0;
-  top: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.f-scale b {
-  position: absolute;
-  font: 600 clamp(12px, 1.05vw, 17px) / 1 var(--sans);
-  font-variant-numeric: tabular-nums;
+.looks .act[aria-pressed='true'] {
   color: #fff;
-  rotate: calc(var(--turn, 0deg) + (7 - var(--k)) * -21.4deg);
-  transform: translate(-50%, -50%) translateY(calc(var(--size) / -2 - 3em));
-  transform-origin: 0 0;
+}
+/* 换字：两个字写在一条胶囊里 */
+.two input {
+  width: 4.1em;
+  height: 48px;
+  padding: 0 0 0 0.1em;
+  border: 0;
+  border-radius: 24px;
+  background: #fff;
+  color: #050505;
+  text-align: center;
+  letter-spacing: 0.1em;
+  font: 640 1.25em/1 var(--sans);
+}
+.two input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+.beat-matter .note {
+  width: max-content;
+}
+.beat-matter .looks {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 0 24px;
+}
+.temper b {
+  margin-right: 0.8em;
 }
 
 /* 联想：词跟着图换 */
@@ -279,67 +214,67 @@
   }
 }
 
-/* 色球 */
-.beat-color h2 {
+/* 白光拆成的色球 */
+.beat-light h2 {
   inset: 14dvh var(--edge) 14dvh;
   display: block;
 }
-.beat-color .lit {
+.beat-light .lit {
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
-.beat-color .line:last-child {
+.beat-light .line:last-child {
   text-align: right;
 }
 
-/* 作品：标题压着图走，图从像素里拼出来 */
-.print-hit {
-  position: absolute;
-  left: 0;
-  top: 0;
-  cursor: zoom-in;
-}
+/* 以后：年份压着画面走，画面从像素里拼出来 */
 .caption {
   position: absolute;
   inset: 0;
 }
-.caption h2 {
+.year {
+  position: absolute;
+  top: 9dvh;
+  left: calc(var(--edge) - 0.04em);
+  font: 400 min(21vw, 38vh) / 0.9 var(--headline);
+  letter-spacing: -0.06em;
+  color: #fff;
+  mix-blend-mode: difference;
   opacity: var(--swap, 1);
-  top: 12dvh;
-  left: var(--edge);
-  font-size: min(11.8vw, 21.5vh);
-  line-height: 1.02;
 }
-.caption[data-side='right'] h2 {
+.caption[data-side='right'] .year {
   left: auto;
   right: var(--edge);
-}
-.caption[data-side='right'] h2 .line {
-  text-align: right;
-}
-.caption h2 .line:last-child:not(:first-child) {
-  margin-left: 1.5em;
-}
-.caption[data-side='right'] h2 .line:first-child:not(:last-child) {
-  margin-right: 1.5em;
 }
 .reason {
   position: absolute;
   bottom: calc(8dvh + 62px);
   left: var(--edge);
-  width: min(27vw, 25em);
+  width: min(28vw, 27em);
   opacity: calc(var(--w, 0) * var(--w, 0) * var(--swap, 1));
 }
 .caption[data-side='right'] .reason {
   left: auto;
   right: var(--edge);
 }
-.work-en {
-  margin-bottom: 6px !important;
-  font-weight: 550;
-  font-stretch: 116%;
+.reason h2 {
+  position: static;
+  margin: 0.24em 0 0.3em;
+  font-size: min(3.2vw, 5.8vh);
+  line-height: 1.16;
+  font-weight: 640;
+  white-space: normal;
+  text-wrap: balance;
+  mix-blend-mode: normal;
+}
+.reason p {
+  color: #d3d2cc;
+}
+.reason .count {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
 }
 .tones {
   display: flex;
@@ -354,22 +289,6 @@
   height: 40px;
   margin-right: -9px;
   border-radius: 50%;
-  transition: margin 0.4s var(--out);
-}
-.tones:hover li {
-  margin-right: 24px;
-}
-.tones span {
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 7px);
-  translate: -50% 0;
-  font: 500 12px/1 var(--sans);
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-.tones:hover span {
-  opacity: 1;
 }
 .reason .act {
   margin-top: 6px;
@@ -415,7 +334,7 @@
   left: var(--edge);
   top: 50%;
   translate: 0 -62%;
-  font-size: var(--display-end);
+  font-size: min(var(--display-end), 45dvh - 155px);
 }
 .period {
   display: inline-block;
@@ -431,6 +350,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 40px;
+}
+.end p {
+  flex-basis: 100%;
+  color: var(--dim);
 }
 .end nav {
   display: flex;
@@ -455,13 +378,18 @@
   border-radius: 50%;
   overflow: hidden;
   object-fit: cover;
-  background-size: 600%;
   opacity: calc(var(--w, 0) * 0.9);
 }
-.stills > [data-beat='color'] {
+.stills > [data-beat='form'] {
+  border-radius: 0;
+}
+.stills > .blank {
+  background: var(--moon);
+}
+.stills > [data-beat='light'] {
   left: 50%;
 }
-.stills > [data-beat='pieces'] {
+.stills > [data-beat='later'] {
   border-radius: 0;
   width: auto;
 }
@@ -472,21 +400,22 @@
   background: var(--moon);
 }
 .story[data-flat] [data-glyph-lit] {
-  font-variation-settings: 'wght' 640;
+  font-variation-settings: 'wght' 640 !important;
   opacity: var(--w, 0);
+}
+
+/* 不高的笔记本窗口：年份让出下面的说明 */
+@media (min-aspect-ratio: 4/5) and (min-height: 541px) and (max-height: 720px) {
+  .year {
+    font-size: min(21vw, 28vh);
+  }
 }
 
 /* 与 pose.ts 的 layout() 用同一条分界：画面是竖的，文字才走竖排。 */
 @media (max-aspect-ratio: 4/5) {
-  .f-scale b {
-    transform: translate(-50%, -50%) translateY(calc(var(--size) / -2 - 2.3em));
-  }
   .beat-me .hello {
-    font-size: min(11vw, 7.2vh);
-    line-height: 1.4;
-  }
-  .hello .line:has(.phrase) {
-    flex-wrap: wrap;
+    font-size: min(12.2vw, 9vh);
+    line-height: 1.34;
   }
   .signature {
     bottom: var(--foot);
@@ -495,22 +424,19 @@
     right: var(--edge);
     bottom: var(--foot);
   }
-  .under b {
-    display: block;
-  }
-  .beat:is(.beat-lens, .beat-cut, .beat-grade, .beat-dream) {
+  .beat:is(.beat-form, .beat-poster, .beat-matter, .beat-dream) {
     box-sizing: border-box;
     padding: 0 var(--edge) var(--foot);
     flex-direction: column;
     justify-content: flex-end;
     display: flex;
   }
-  .beat:is(.beat-lens, .beat-cut, .beat-grade, .beat-dream) > * {
+  .beat:is(.beat-form, .beat-poster, .beat-matter, .beat-dream) > * {
     position: relative;
     inset: auto;
     width: auto;
   }
-  .beat:is(.beat-lens, .beat-cut, .beat-grade, .beat-dream) h2 {
+  .beat:is(.beat-form, .beat-poster, .beat-matter, .beat-dream) h2 {
     left: 0;
     top: 0;
     margin-bottom: 14px;
@@ -518,21 +444,29 @@
   .beat-dream h2 {
     font-size: 11vw;
   }
-  .dial {
-    margin-top: 4px;
-  }
   .looks {
     gap: 0 24px;
     margin-top: 4px;
   }
-  .beat-color h2 {
+  .beat-matter .looks {
+    gap: 0 min(16px, 2.6vw);
+  }
+  .beat-matter .act {
+    gap: 6px;
+  }
+  .beat-light h2 {
     inset: calc(56px + 4dvh) var(--edge) calc(var(--foot) + 7 * var(--body));
     font-size: min(10.6vw, 8vh);
   }
-  .caption h2 {
-    top: auto;
-    bottom: calc(var(--foot) + 11.6 * var(--body));
-    font-size: 15.4vw;
+  .year,
+  .caption[data-side='right'] .year {
+    top: 9dvh;
+    left: calc(var(--edge) - 0.03em);
+    right: auto;
+    font-size: 34vw;
+  }
+  .reason h2 {
+    font-size: 8.4vw;
   }
   .reason {
     left: var(--edge);
@@ -542,9 +476,6 @@
   }
   .caption[data-side='right'] .reason {
     left: var(--edge);
-  }
-  .work-en {
-    display: none;
   }
   .tones {
     position: absolute;
@@ -578,25 +509,34 @@
 
 /* 竖着的小手机 */
 @media (max-aspect-ratio: 4/5) and (max-height: 699px) {
-  .beat:is(.beat-lens, .beat-cut, .beat-grade, .beat-dream) h2 {
+  .beat-poster .looks {
+    gap: 0 14px;
+  }
+  .beat-poster .act {
+    gap: 8px;
+  }
+  .end p {
+    display: none;
+  }
+  .beat:is(.beat-form, .beat-poster, .beat-matter, .beat-dream) h2 {
     font-size: 10.5vw;
     margin-bottom: 8px;
   }
-  .caption h2 {
-    font-size: 13vw;
+  .reason h2 {
+    font-size: 7.4vw;
   }
   .beat p {
     line-height: 1.55;
-  }
-  .f-scale {
-    display: none;
   }
 }
 
 /* 横放的手机与很矮的窗口 */
 @media (max-height: 540px) and (min-width: 600px) {
-  .f-scale {
+  .end p {
     display: none;
+  }
+  .beat-poster .note {
+    width: 34vw;
   }
   .looks {
     gap: 0 16px;
@@ -607,7 +547,7 @@
   .beat-me .hello {
     font-size: min(6vw, 14vh);
   }
-  .beat:is(.beat-lens, .beat-cut, .beat-grade, .beat-dream) h2 {
+  .beat:is(.beat-form, .beat-poster, .beat-matter, .beat-dream) h2 {
     top: 62px;
   }
   .signature,
@@ -621,14 +561,16 @@
     bottom: 12px;
     width: 40vw;
   }
-  .note .credit,
-  .work-en,
-  .tones {
+  .tones,
+  .count {
     display: none;
   }
-  .caption h2 {
-    top: 58px;
-    font-size: 15vh;
+  .year {
+    top: 56px;
+    font-size: 28vh;
+  }
+  .reason h2 {
+    font-size: 7.4vh;
   }
   .reason {
     bottom: 46px;

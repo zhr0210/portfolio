@@ -5,82 +5,88 @@
 export const SCENES = [
   'hero',
   'me',
-  'type',
-  'lens',
-  'cut',
-  'grade',
+  'form',
+  'poster',
+  'matter',
   'dream',
-  'color',
-  'pieces',
+  'light',
+  'later',
   'contact',
 ] as const;
 export type SceneId = (typeof SCENES)[number];
 
-export const WORKS = 7;
-export const FRAMES = 24; // 片盘上的画格数，也是一秒电影的格数
-export const WORKS_AT = 11.95;
-export const WORK_STEP = 1.55;
-export const WORKS_END = WORKS_AT + WORKS * WORK_STEP;
-export const END = WORKS_END + 1.3;
+export const LATER = 7; // 还没发生的设计有几件
+export const LATER_AT = 13.35;
+export const LATER_STEP = 1.55;
+export const LATER_END = LATER_AT + LATER * LATER_STEP;
+export const END = LATER_END + 1.3;
 
-/** 联想一章：翻图从哪里开始、到哪里只剩真盘子。 */
-export const DREAM = { from: 7.86, to: 9.6, plate: 9.72 };
+/** 雕塑从哪里开始转、海报墙什么时候铺满屏幕、材质换几次，都以这些位置为准。 */
+export const FORM = { from: 1.92, born: 2.36, front: 2.7, side: 3.72, to: 4.1 };
+export const WALL = { from: 4.04, flood: 4.42, out: 5.2, back: 6.0, to: 6.42 };
+export const MATTER = { from: 6.36, to: 8.5 };
+/** 联想一章：翻图从哪里开始、到哪里只剩一个空白的圆。 */
+export const DREAM = { from: 8.96, to: 10.8, blank: 10.92 };
+/** 白光从哪里拆开，像素从哪里开始拼第一张画面。 */
+export const BREAK = { from: 11.4, ball: 12.0, print: 12.98 };
 
 /** 点击菜单、地址或标记时停在哪里。 */
 export const STOPS: Record<SceneId, number> = {
   hero: 0,
   me: 1.25,
-  type: 2.62,
-  lens: 4.12,
-  cut: 5.45,
-  grade: 6.85,
-  dream: 8.4,
-  color: 11.1,
-  pieces: WORKS_AT + 0.6,
+  form: 3.21,
+  poster: 5.6,
+  matter: 7.0,
+  dream: 9.55,
+  light: 12.45,
+  later: LATER_AT + 0.6,
   contact: END,
 };
 /** 每个场景占据的滚动区间，首尾相接。 */
 const RANGES: Record<SceneId, [number, number]> = {
   hero: [0, 0.42],
   me: [0.42, 1.92],
-  type: [1.92, 3.36],
-  lens: [3.36, 4.76],
-  cut: [4.76, 6.16],
-  grade: [6.16, 7.5],
-  dream: [7.5, 10.42],
-  color: [10.42, 11.72],
-  pieces: [11.72, WORKS_END + 0.2],
-  contact: [WORKS_END + 0.2, END + 1],
+  form: [1.92, 4.2],
+  poster: [4.2, 6.3],
+  matter: [6.3, 8.66],
+  dream: [8.66, 11.62],
+  light: [11.62, 13.08],
+  later: [13.08, LATER_END + 0.2],
+  contact: [LATER_END + 0.2, END + 1],
 };
-export const rangeOf = (id: SceneId) => RANGES[id];
 export const CHAPTERS: [SceneId, string, string][] = [
   ['hero', '开场', 'Opening'],
   ['me', '我', 'Me'],
-  ['type', '手艺', 'Craft'],
+  ['form', '设计', 'Design'],
   ['dream', '联想', 'Imagine'],
-  ['pieces', '作品', 'Works'],
+  ['later', '以后', 'Later'],
   ['contact', '联系', 'Contact'],
 ];
 const ALIAS: Record<string, SceneId> = {
   profile: 'me',
-  method: 'type',
-  craft: 'type',
-  layers: 'lens',
-  sorted: 'color',
+  method: 'form',
+  craft: 'form',
+  type: 'form',
+  layers: 'poster',
+  lens: 'poster',
+  cut: 'poster',
+  grade: 'matter',
   diffuse: 'dream',
   world: 'dream',
   ai: 'dream',
-  planet: 'color',
-  rolls: 'pieces',
-  archive: 'pieces',
-  evidence: 'pieces',
+  sorted: 'light',
+  planet: 'light',
+  color: 'light',
+  rolls: 'later',
+  archive: 'later',
+  evidence: 'later',
+  pieces: 'later',
   footer: 'contact',
 };
 const PARENT: Partial<Record<SceneId, SceneId>> = {
-  lens: 'type',
-  cut: 'type',
-  grade: 'type',
-  color: 'pieces',
+  poster: 'form',
+  matter: 'form',
+  light: 'later',
 };
 
 export const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -94,7 +100,7 @@ export function ease(lo: number, hi: number, v: number) {
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
-/** 旧地址仍然可用。works 是作品空间的地址，首页里的作品章叫 pieces。 */
+/** 旧地址仍然可用。works 是作品空间的地址，不归首页管。 */
 export function sceneFor(id: unknown): SceneId | null {
   if (typeof id !== 'string') return null;
   if ((SCENES as readonly string[]).includes(id)) return id as SceneId;
@@ -111,21 +117,24 @@ export function fromEdge(p: number) {
     [from, to] = RANGES[id];
   return Math.min(id === 'hero' ? 9 : p - from, id === 'contact' ? 9 : to - p);
 }
-/** 减少动态时每章停在哪个姿态：联想与作品仍跟随滚动，但只在成形的画面之间切换。 */
+/** 减少动态时每章停在哪个姿态：联想与以后仍跟随滚动，但只在成形的画面之间切换。 */
 export function rest(p: number) {
   const id = sceneAt(p);
   if (id === 'dream')
-    return p > DREAM.to ? DREAM.plate + 0.1 : clamp(p, STOPS.dream - 0.4, DREAM.to);
-  if (id === 'pieces') return WORKS_AT + playing(p).index * WORK_STEP + 0.6;
+    return p > DREAM.to ? DREAM.blank + 0.2 : clamp(p, STOPS.dream - 0.4, DREAM.to);
+  if (id === 'matter') return MATTER_STOPS[Math.round(matterAt(p))];
+  if (id === 'later') return LATER_AT + playing(p).index * LATER_STEP + 0.6;
   return STOPS[id];
 }
-/** 文字的到场与离场。 */
+/** 文字的到场与离场。海报铺满屏幕时，标题要等墙面退开才出现。 */
 export function presence(p: number, id: SceneId) {
   const [from, to] = RANGES[id];
-  const soft = 0.24;
+  const soft = 0.24,
+    late = id === 'poster' ? 0.82 : 0.05,
+    early = id === 'poster' ? 0.26 : 0.03;
   return {
-    enter: id === 'hero' ? 1 : smooth(from + 0.05, from + 0.05 + soft, p),
-    leave: id === 'contact' ? 0 : smooth(to - soft - 0.03, to - 0.03, p),
+    enter: id === 'hero' ? 1 : smooth(from + late, from + late + soft, p),
+    leave: id === 'contact' ? 0 : smooth(to - soft - early, to - early, p),
   };
 }
 export const weight = (v: { enter: number; leave: number }) => v.enter * (1 - v.leave);
@@ -143,53 +152,63 @@ export function track(p: number, keys: readonly (readonly [number, number])[]) {
   return keys[keys.length - 1][1];
 }
 
-/** 光圈开合：0 全闭，1 全开。先合上吞掉白光，再打开露出画面。 */
-export const irisAt = (p: number) =>
+/** 绕着雕塑走多少：0 正对第一个字，1 正对第二个字。中途在转角停一下，两面影子都看得见。 */
+export const turnAt = (p: number) =>
   track(p, [
-    [3.3, 1.06],
-    [3.62, 0.02],
-    [3.7, 0.02],
-    [4.12, 0.74],
-    [4.44, 0.74],
-    [4.7, 1.06],
+    [FORM.front, 0],
+    [3.1, 0.5],
+    [3.36, 0.5],
+    [FORM.side, 1],
   ]);
-/** 片盘转过的格数。结束时一定停在最后一格，下一章接着给它调色。 */
-export const reelAt = (p: number) => ease(4.86, 6.06, p) * (FRAMES - 1);
-/** 联想翻到第几张。count 不含最后那只真盘子。 */
+/** 材质从第几种走到第几种，整数时停稳。 */
+export const matterAt = (p: number) =>
+  track(p, [
+    [6.7, 0],
+    [6.94, 1],
+    [7.1, 1],
+    [7.34, 2],
+    [7.5, 2],
+    [7.74, 3],
+    [7.9, 3],
+    [8.14, 4],
+  ]);
+export const MATTER_STOPS = [6.62, 7.02, 7.42, 7.82, 8.3];
+/** 联想翻到第几张。count 不含最后那个空白的圆。 */
 export function dreamAt(p: number, count: number) {
-  if (p >= DREAM.to) return count - 1 + smooth(DREAM.to, DREAM.plate, p);
+  if (p >= DREAM.to) return count - 1 + smooth(DREAM.to, DREAM.blank, p);
   // 起步慢，让人看清「圆没有动」，随后越翻越快。
   const t = clamp((p - DREAM.from) / (DREAM.to - DREAM.from));
   return (count - 1) * (0.55 * t + 0.45 * t * t);
 }
 
 export function playing(p: number) {
-  const u = clamp((p - WORKS_AT) / WORK_STEP, 0, WORKS);
-  const index = Math.min(WORKS - 1, Math.floor(u));
+  const u = clamp((p - LATER_AT) / LATER_STEP, 0, LATER);
+  const index = Math.min(LATER - 1, Math.floor(u));
   return { index, local: u - index, u };
 }
 /**
- * 像素换位：第 stage 张画面已经换到下一张的多少。
- * 0 盘子，1 色球，2–8 七件作品，9 收成一点。
+ * 像素换位：第 from 张画面已经换到第 to 张的多少。
+ * 0 白光，1 色球，2–8 七张画面，9 收成一点。
  */
 export function pixelsAt(p: number): { from: number; to: number; t: number } {
-  if (p < 11.62) return { from: 0, to: 1, t: clamp((p - 10.2) / 0.6) };
-  const first = WORKS_AT + 0.34;
-  if (p < first) return { from: 1, to: 2, t: clamp((p - 11.62) / (first - 11.62)) };
+  if (p < BREAK.print) return { from: 0, to: 1, t: clamp((p - BREAK.from) / 0.6) };
+  const first = LATER_AT + 0.34;
+  if (p < first) return { from: 1, to: 2, t: clamp((p - BREAK.print) / (first - BREAK.print)) };
   const { index, local } = playing(p);
-  if (p >= WORKS_END - 0.1)
-    return { from: WORKS + 1, to: WORKS + 2, t: clamp((p - WORKS_END + 0.1) / 0.55) };
-  // 每件作品停留到 0.84，余下的路程用来换位，跨过分界后再落定。
-  const gate = local * WORK_STEP;
-  const lead = WORK_STEP * 0.18,
+  if (p >= LATER_END - 0.1)
+    return { from: LATER + 1, to: LATER + 2, t: clamp((p - LATER_END + 0.1) / 0.55) };
+  // 每张画面停留到 0.82，余下的路程用来换位，跨过分界后再落定。
+  const gate = local * LATER_STEP,
+    lead = LATER_STEP * 0.18,
     tail = 0.34;
-  if (gate > WORK_STEP - lead && index < WORKS - 1)
-    return { from: index + 2, to: index + 3, t: (gate - WORK_STEP + lead) / (lead + tail) };
+  if (gate > LATER_STEP - lead && index < LATER - 1)
+    return { from: index + 2, to: index + 3, t: (gate - LATER_STEP + lead) / (lead + tail) };
   if (gate < tail && index > 0)
     return { from: index + 1, to: index + 2, t: (gate + lead) / (lead + tail) };
   return { from: index + 2, to: index + 2, t: 1 };
 }
-export const workStop = (index: number) => WORKS_AT + clamp(index, 0, WORKS - 1) * WORK_STEP + 0.6;
+export const laterStop = (index: number) =>
+  LATER_AT + clamp(index, 0, LATER - 1) * LATER_STEP + 0.6;
 
 /** 与刷新率无关的跟随；长距离时限制步长，滚轮再快也看得清圆的去向。 */
 export function follow(current: number, goal: number, dt: number, ms: number) {

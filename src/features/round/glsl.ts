@@ -46,153 +46,239 @@ void main(){
 }`,
 };
 
-/** 镜头：九片光圈叶子。开得越大，焦点以外化得越开。 */
-export const lens = {
+/**
+ * 雕塑：两张底稿一正一侧相交。正面只看见第一个字，侧面只看见第二个字。
+ * 坐标：物体在原点，半个字高为 1；人绕着 y 轴走。
+ */
+export const form = {
   vertex: PATCH,
   fragment: /* glsl */ `${COMMON}
-uniform vec3 uDisc; uniform sampler2D uMap, uDepth;
-uniform float uOpen, uWhite, uBlur, uFocus, uPixel, uFade, uRim, uReady;
-uniform vec2 uTilt;
+uniform vec3 uDisc; uniform sampler2D uSpell, uNext;
+uniform float uMorph, uFade, uPixel, uGrow, uSpan; uniform vec2 uView; uniform vec3 uLamp;
 varying vec2 vP;
-const float N = 9.;
-/* 到九边形开口的有向距离，seg 是最近的那片叶子 */
-float blade(vec2 p, float open, float twist, out float seg){
-  float best = -9.; seg = 0.;
-  for (float i = 0.; i < N; i++) {
-    float a = (i / N) * TAU + twist;
-    float d = dot(p, vec2(cos(a), sin(a))) - open;
-    if (d > best) { best = d; seg = i; }
-  }
-  return best;
+const vec3 RED = vec3(1., .29, .11);
+vec2 plate(vec2 a, vec2 b){
+  vec2 ua = vec2(a.x, -a.y) / (2. * uSpan) + .5, ub = vec2(b.x, -b.y) / (2. * uSpan) + .5;
+  float p = texture2D(uSpell, ua).r, q = texture2D(uSpell, ub).g;
+  if (uMorph > .001) { p = mix(p, texture2D(uNext, ua).r, uMorph); q = mix(q, texture2D(uNext, ub).g, uMorph); }
+  return vec2(p, q);
 }
-vec3 photo(vec2 uv){ return texture2D(uMap, uv).rgb; }
+float map(vec3 p){
+  vec2 d = plate(p.xy, vec2(-p.z, p.y));
+  float cut = max(d.x, d.y);
+  /* 出场：从一个球里慢慢凿出来 */
+  return uGrow < .999 ? max(cut - (1. - uGrow) * .5, length(p) - mix(.12, 1.8, uGrow)) : cut;
+}
+vec2 box(vec3 ro, vec3 rd, float r){
+  vec3 m = 1. / rd, n = m * ro, k = abs(m) * r, a = -n - k, b = -n + k;
+  return vec2(max(max(a.x, a.y), a.z), min(min(b.x, b.y), b.z));
+}
+/** 墙上的光圈：一个圆，中间是影子。 */
+float pool(vec2 q, float d){
+  float r = length(q);
+  float round = 1. - smoothstep(1.3, 1.325, r);
+  float soft = smoothstep(-.012, .028, d);
+  return round * mix(.035, 1., soft) * (1. - .34 * r);
+}
 void main(){
-  float d = length(vP);
-  float aa = 1.5 * uPixel / uDisc.z;
-  float body = 1. - smoothstep(1. - aa, 1. + aa, d);
-  float ring = smoothstep(1. - aa, 1. + aa, d) * (1. - smoothstep(1.012 - aa, 1.012 + aa, d)) * uRim;
-  if (body + ring < .002) discard;
-  vec2 uv = vec2(vP.x, -vP.y) * .5 + .5;
-  uv = (uv - .5) * .97 + .5;
-  /* 景深：在一圈黄金角采样里，按各点自己的虚化半径决定要不要算进来 */
-  float here = texture2D(uDepth, uv).r;
-  float size = uBlur * .085;
-  vec3 sum = photo(uv); float total = 1.;
-  float mine = abs(here - uFocus);
-  float spin = hash(gl_FragCoord.xy) * TAU;
-  if (size > .0008) for (float i = 1.; i < 56.; i++) {
-    float r = sqrt(i / 56.), a = i * 2.39996323 + spin * .16;
-    vec2 q = uv + vec2(cos(a), sin(a)) * r * size;
-    float z = texture2D(uDepth, q).r;
-    float c = abs(z - uFocus);
-    /* 焦外的亮点不能溢到清楚的物体上 */
-    float reach = z > here ? min(c, max(mine, c * .55)) : min(c, mine);
-    float w = smoothstep(r - .14, r + .06, clamp(reach * 1.9, 0., 1.));
-    vec3 s = photo(q);
-    w *= 1. + pow(luma(s), 6.) * 2.6;
-    sum += s * w; total += w;
+  float cy = cos(uView.x), sy = sin(uView.x), cx = cos(uView.y), sx = sin(uView.y);
+  vec3 eye = vec3(sy * cx, sx, cy * cx);
+  vec3 right = vec3(cy, 0., -sy), up = cross(eye, right);
+  float far = 24.;
+  vec3 ro = eye * far, rd = normalize(-eye * far + right * vP.x + up * vP.y);
+  vec4 o = vec4(0.);
+  /* 只有站在墙角，才同时看得见两面影子 */
+  float near45 = smoothstep(.7, .96, 2. * abs(sy * cy));
+  float onA = near45 * step(0., cy), onB = near45 * step(0., sy);
+  const float WALLS = 2.35;
+  float ta = (-WALLS - ro.z) / rd.z, tb = (-WALLS - ro.x) / rd.x;
+  if (onA > .002 && ta > 0.) {
+    vec3 q = ro + rd * ta;
+    if (q.x > -WALLS) o.rgb += vec3(.93, .925, .9) * pool(q.xy, plate(clamp(q.xy, -uSpan, uSpan), vec2(0.)).x) * onA * .86;
   }
-  vec3 seen = mix(vec3(.02), sum / total, uReady);
-  seen = mix(seen, MOON, uWhite);
-  /* 叶子：每片都搭在下一片上，边缘有一线反光 */
-  float seg; float open = max(.0, uOpen) * 1.02;
-  float twist = -.9 * (1. - uOpen);
-  float gap = blade(vP, open, twist, seg);
-  float hole = 1. - smoothstep(-aa, aa, gap);
-  gap = max(gap, 0.); /* 开口里面没有叶子，别让指数项溢出 */
-  float mid = (seg / N) * TAU + twist;
-  vec2 along = vec2(-sin(mid), cos(mid));
-  float run = dot(vP, along);
-  float sheen = .5 + .5 * cos((mid - .9) + run * 1.4);
-  float next = blade(vP, open + .012, twist + TAU / N * .5 + .05, seg);
-  float lap = smoothstep(.0, .42, gap);
-  vec3 metal = vec3(.028 + .075 * sheen * sheen) * mix(1.5, .55, lap);
-  metal += vec3(.34) * exp(-gap * 95.) * (.35 + .65 * sheen);
-  metal += vec3(.05) * exp(-abs(next) * 60.);
-  metal *= .92 + .16 * hash(floor(vec2(run * 260., mid * 9.)));
-  /* 开口的光照到叶子上 */
-  metal += (uWhite * MOON + (1. - uWhite) * seen) * .1 * exp(-gap * 9.) * smoothstep(.0, .2, uOpen);
-  vec3 c = mix(metal, seen, hole);
-  c *= 1. - .34 * smoothstep(.72, 1., d) * (1. - uWhite * hole);
-  float k = body * uFade;
-  gl_FragColor = vec4(c * k + vec3(.5) * ring * uFade, max(k, ring * .5 * uFade));
+  if (onB > .002 && tb > 0.) {
+    vec3 q = ro + rd * tb;
+    if (q.z > -WALLS) o.rgb += RED * pool(q.zy, plate(vec2(0.), clamp(vec2(-q.z, q.y), -uSpan, uSpan)).y) * onB * .95;
+  }
+  o.rgb *= uGrow * uGrow;
+  o.a = clamp(max(o.r, max(o.g, o.b)), 0., 1.);
+  vec2 hit = box(ro, rd, 1.06);
+  if (hit.y > hit.x) {
+    float t = hit.x + .002, d = 1.; float near = 1.;
+    for (int i = 0; i < 72; i++) {
+      d = map(ro + rd * t);
+      near = min(near, d);
+      if (d < .0022 || t > hit.y) break;
+      t += max(d * .88, .011);
+    }
+    if (d < .01 && t <= hit.y) {
+      vec3 p = ro + rd * t; vec2 e = vec2(.02, 0.);
+      vec3 n = normalize(vec3(map(p + e.xyy) - map(p - e.xyy), map(p + e.yxy) - map(p - e.yxy), map(p + e.yyx) - map(p - e.yyx)));
+      vec3 w = pow(abs(n), vec3(5.)); w /= w.x + w.y + w.z;
+      /* 朝着第一面的漆白，朝着第二面的漆红，横着的面留黑 */
+      vec3 paint = vec3(.96, .955, .935) * w.z + RED * w.x + vec3(.13, .125, .12) * w.y;
+      vec3 l = uLamp - p; float reach = length(l); l /= reach;
+      float lit = max(0., dot(n, l)), shade = 1.;
+      if (lit > 0.) {
+        float s = .03;
+        for (int i = 0; i < 22; i++) {
+          vec3 q = p + n * .012 + l * s; float k = map(q);
+          shade = min(shade, 11. * k / s); s += clamp(k, .025, .16);
+          if (shade < .01 || s > 2.2) break;
+        }
+      }
+      shade = clamp(shade, 0., 1.);
+      float hollow = clamp(.35 + map(p + n * .16) * 4.2, .25, 1.);
+      vec3 c = paint * (.42 * hollow + .78 * lit * shade);
+      /* 正对时把明暗收平，读起来就是一个印在黑纸上的字 */
+      float flatten = max(smoothstep(.96, .9995, abs(cy)), smoothstep(.96, .9995, abs(sy))) * smoothstep(.9, .99, cx);
+      c = mix(c, abs(cy) > abs(sy) ? vec3(.96, .955, .935) : RED, flatten * .9);
+      c += vec3(1.) * pow(max(0., dot(n, normalize(l - rd))), 40.) * .22 * shade;
+      o = vec4(min(c, vec3(1.)), 1.);
+    } else {
+      /* 边缘抗锯齿 */
+      float edge = 1. - smoothstep(0., uPixel / uDisc.z * 1.4, near);
+      o = mix(o, vec4(vec3(.8), 1.), edge * .35);
+    }
+  }
+  gl_FragColor = o * uFade;
 }`,
 };
 
-/** 片盘与调色：中间是当前这一格，外圈先是一整圈胶片，再收成色相的分量。 */
-export const wheel = {
+/** 脾气：同一个圆，换五种材质。每种的形状、皮肤和反应都不一样。 */
+export const matter = {
   vertex: PATCH,
   fragment: /* glsl */ `${COMMON}
-uniform vec3 uDisc; uniform sampler2D uAtlas, uBars;
-uniform float uTurn, uFrame, uRing, uUnroll, uBarsOn, uPixel, uFade, uReady, uCols, uRows, uCount, uSpeed;
-uniform vec2 uTint;
+uniform vec3 uDisc; uniform float uKind, uFade, uPixel, uFlow, uWave, uBorn; uniform vec4 uDent[10]; uniform vec4 uHand;
 varying vec2 vP;
-vec3 hue(float h){ return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }
-vec3 tone(vec3 c){
-  float k = min(1., length(uTint)); if (k < .001) return c;
-  vec3 h = hue(fract(atan(uTint.y, uTint.x) / TAU + 1.)); float grey = (h.r + h.g + h.b) / 3.;
-  float l = luma(c); float lift = (l - .36) * .95 + sin(PI * l) * .12;
-  return clamp(c + (h - grey) * lift * k, 0., 1.);
+float h3(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float noise(vec3 p){
+  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
-vec3 frame(float i, vec2 uv){
-  i = mod(i + .5, uCount) - .5; i = floor(i + .5);
-  vec2 cell = vec2(mod(i, uCols), floor(i / uCols));
-  uv = clamp(uv, .012, .988);
-  return texture2D(uAtlas, (cell + uv) / vec2(uCols, uRows)).rgb;
-}
-float slab(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
-void main(){
-  float d = length(vP), aa = 1.5 * uPixel / uDisc.z;
-  vec4 o = vec4(0.);
-  float disc = 1. - smoothstep(1. - aa, 1. + aa, d);
-  if (disc > 0.) {
-    vec2 uv = vec2(vP.x, -vP.y) * .5 + .5;
-    vec3 c = tone(frame(uFrame, uv));
-    /* 转得快时画面带一点拖影，停下就清楚 */
-    if (uSpeed > .02) c = mix(c, tone(frame(uFrame - 1., uv)), min(.38, uSpeed * .4));
-    c = mix(vec3(.05), c, uReady);
-    o = vec4(c, 1.) * disc;
+float fbm(vec3 p){ return noise(p) * .54 + noise(p * 2.03 + 7.) * .27 + noise(p * 4.1 + 3.) * .13 + noise(p * 8.3) * .06; }
+/* 按下去的坑，边上挤出一圈 */
+float press(vec3 n){
+  float d = 0.;
+  for (int i = 0; i < 10; i++) {
+    float a = 1. - dot(n, uDent[i].xyz);
+    d -= uDent[i].w * (exp(-a * 17.) - .32 * exp(-pow((a - .16) * 13., 2.)));
   }
-  /* 从十二点方向顺时针数 */
-  float a = atan(vP.x, vP.y); float turn = fract(a / TAU + 1.);
-  if (uRing > .001) {
-    float r1 = 1.09, r2 = r1 + .4 * uRing, edge = .075 * uRing;
-    float shown = 1. - smoothstep(uUnroll - .002, uUnroll, turn);
-    float film = smoothstep(r1 - aa, r1 + aa, d) * (1. - smoothstep(r2 + edge * 2. - aa, r2 + edge * 2. + aa, d)) * shown;
-    if (film > 0.) {
-      float pitch = uCount; float at = turn * pitch + uTurn + .5;
-      float i = floor(at), u = fract(at);
-      float wide = TAU * d / pitch;
-      vec2 cellP = vec2((u - .5) * wide, d - (r1 + edge + (r2 - r1) * .5));
-      vec2 half_ = vec2(TAU * (r1 + .2) / pitch * .5 - .016, (r2 - r1) * .5 - .012);
-      float in_ = 1. - smoothstep(-aa, aa, slab(cellP, half_, .012));
-      float s = max(half_.x, half_.y);
-      vec3 pic = frame(i, vec2(cellP.x, -cellP.y) / (s * 2.) + .5);
-      float now = 1. - smoothstep(.45, .6, abs(mod(at - uTurn - .5 + pitch * .5, pitch) - pitch * .5));
-      vec3 base = vec3(.075) + .035 * sin(d * 90. + a * 2.);
-      vec3 c = mix(base, pic * mix(.5, 1., now), in_);
-      /* 齿孔 */
-      float hu = fract(at * 3.) - .5; float hw = TAU * d / pitch / 3.;
-      float h1 = slab(vec2(hu * hw, d - (r1 + edge * .5)), vec2(.017, .013) * uRing, .006);
-      float h2 = slab(vec2(hu * hw, d - (r2 + edge * 1.5)), vec2(.017, .013) * uRing, .006);
-      float hole = 1. - smoothstep(-aa, aa, min(h1, h2));
-      float k = film * (1. - hole);
-      o = o * (1. - k) + vec4(c, 1.) * k;
-      o.rgb += film * vec3(.12) * exp(-abs(min(h1, h2)) * 260.);
+  return d;
+}
+float crater(vec3 n, vec3 at, float size){
+  float a = acos(clamp(dot(n, normalize(at)), -1., 1.)) / size;
+  return (smoothstep(.0, 1., a) - 1.) * .75 * size * .3 + exp(-pow((a - 1.05) * 4., 2.)) * size * .07;
+}
+float skin(int k, vec3 n){
+  if (k == 0) return press(n) + uWave * (sin(n.y * 5. + uFlow * 3.) * .5 + sin(n.x * 4. - uFlow * 2.3) * .5);
+  if (k == 2) {
+    float flow = noise(n * 1.7 + vec3(0., uFlow * .35, uFlow * .2)) - .5;
+    float pull = exp(-(1. - dot(n, normalize(uHand.xyz))) * 9.) * uHand.w * .3;
+    return flow * .16 + sin(n.y * 7. + n.x * 3. + uFlow) * .012 + pull;
+  }
+  if (k == 3) return press(n) + (fbm(n * 2.1 + 4.) - .5) * .09 + sin(n.y * 34. + noise(n * 2.6) * 9.) * .0022;
+  if (k == 4) {
+    float r = (fbm(n * 2.3 + 9.) - .5) * .05 + (fbm(n * 9.) - .5) * .02;
+    r += crater(n, vec3(-.35, .3, 1.), .42) + crater(n, vec3(.6, -.2, .9), .26) + crater(n, vec3(.1, .75, .7), .2)
+      + crater(n, vec3(-.65, -.5, .6), .3) + crater(n, vec3(.2, -.6, .85), .16) + crater(n, vec3(.75, .45, .5), .15);
+    return r;
+  }
+  return 0.;
+}
+/* 摄影棚：头顶一块柔光，右边一条灯带，地平线以下是暗的 */
+vec3 studio(vec3 d){
+  float top = smoothstep(.62, .72, d.y) * smoothstep(.7, .55, abs(d.x));
+  float strip = smoothstep(.1, .06, abs(d.x - .78)) * smoothstep(.62, .5, abs(d.y - .05)) * step(-.3, d.z);
+  float left = smoothstep(.3, .0, abs(d.x + .85)) * smoothstep(.7, .1, abs(d.y)) * .32;
+  vec3 c = vec3(.035) + vec3(.09, .1, .12) * smoothstep(-.2, .9, d.y);
+  c += vec3(1.05, 1.03, .98) * top + vec3(1.) * strip + vec3(.5, .62, .95) * left;
+  c += vec3(.95, .34, .16) * smoothstep(-.35, -.95, d.y) * .4;
+  return c;
+}
+float limb(int k, vec3 p){ float r = length(p); return (r - 1. - skin(k, p / r)) * .72; }
+vec4 fur(vec2 q, float aa){
+  float r2 = dot(q, q); const float OUT = 1.1;
+  if (r2 > OUT * OUT) return vec4(0.);
+  float z = sqrt(OUT * OUT - r2); vec3 p = vec3(q, z); vec4 o = vec4(0.);
+  float stepz = .0125; vec3 hand = normalize(uHand.xyz);
+  float jitter = hash(gl_FragCoord.xy) * stepz;
+  p.z -= jitter;
+  for (int i = 0; i < 44; i++) {
+    float r = length(p); if (r < .8) break;
+    float h = clamp((r - .8) / .3, 0., 1.); vec3 n = p / r;
+    /* 毛怕生：手靠近时往外倒 */
+    float close = exp(-(1. - dot(n, hand)) * 7.) * uHand.w;
+    vec3 lean = vec3(sin(n.y * 3. + 1.) * .1, -.2, 0.) + (n - hand * dot(n, hand)) * close * 1.7 + vec3(sin(uFlow * 2.), 0., 0.) * uWave * 2.;
+    vec3 root = normalize(n - lean * h * h * .5);
+    float lock = noise(root * 9.) * .3;
+    float strand = noise(root * 58.) * .75 + noise(root * 31. + 5.) * .25;
+    float dense = smoothstep(.0, .13, strand - mix(.2, .74, h) + lock * .55 - close * h * .5);
+    if (dense > .01) {
+      float light = .5 + .5 * dot(n, normalize(vec3(-.45, .75, .6)));
+      vec3 c = mix(vec3(.62, .22, .0), vec3(1., .84, .1), h) * mix(.1, 1., pow(h, .75)) * mix(.38, 1.12, light);
+      c += vec3(1., .95, .7) * pow(h, 5.) * light * .3;
+      float a = dense * .55; o += vec4(c * a, a) * (1. - o.a);
+      if (o.a > .97) break;
     }
+    p.z -= stepz * mix(1., 1.7, 1. - h);
   }
-  if (uBarsOn > .001) {
-    /* 色相沿圆周排，长度是它在画面里的分量 */
-    float h = fract(atan(vP.y, vP.x) / TAU + 1.);
-    float n = 96., i = floor(h * n), u = fract(h * n) - .5;
-    float v = texture2D(uBars, vec2((i + .5) / n, .5)).r;
-    float r1 = 1.07, len = mix(.012, .5, v) * uBarsOn;
-    float wide = TAU * d / n;
-    float side = 1. - smoothstep(-aa, aa, abs(u) * wide - .0135);
-    float reach = smoothstep(r1 - aa, r1 + aa, d) * (1. - smoothstep(r1 + len - aa, r1 + len + aa, d));
-    vec3 c = mix(vec3(1.), hue((i + .5) / n), .86);
-    float k = side * reach * uBarsOn;
-    o = o * (1. - k) + vec4(c, 1.) * k;
+  return o;
+}
+vec4 solid(int k, vec2 q, float aa){
+  float r2 = dot(q, q); const float OUT = 1.34;
+  if (r2 > OUT * OUT) return vec4(0.);
+  vec3 p = vec3(q, sqrt(OUT * OUT - r2)); float d = 1., near = 1.;
+  for (int i = 0; i < 40; i++) {
+    d = limb(k, p); near = min(near, d); if (d < .0015 || p.z < -.2) break; p.z -= d;
+  }
+  if (d > .006) return vec4(0.);
+  vec2 e = vec2(k == 2 || k == 0 ? .012 : .006, 0.);
+  vec3 n = normalize(vec3(limb(k, p + e.xyy) - limb(k, p - e.xyy), limb(k, p + e.yxy) - limb(k, p - e.yxy), limb(k, p + e.yyx) - limb(k, p - e.yyx)));
+  vec3 rd = normalize(vec3(q * .22, -1.)), rf = reflect(rd, n);
+  float rim = pow(1. - max(0., dot(n, -rd)), 3.);
+  vec3 key = normalize(vec3(-.55, .72, .62)); float lit = max(0., dot(n, key));
+  vec3 c;
+  if (k == 0) {
+    /* 果冻：光从背后透过来，边缘最亮，芯子里带一点深 */
+    float thick = clamp(n.z, 0., 1.);
+    vec3 through = refract(rd, n, .74);
+    vec3 body = mix(vec3(1., .42, .34), vec3(.78, .02, .1), pow(thick, 1.3));
+    body += vec3(1., .45, .2) * pow(max(0., dot(through, -key)), 2.) * .75;
+    body += vec3(1., .6, .35) * smoothstep(.1, -.9, p.y) * .35 * (1. - thick);
+    c = body * .86 + studio(rf) * (.07 + .6 * rim);
+    c += vec3(1.) * smoothstep(.965, .985, dot(rf, normalize(vec3(-.5, .75, .5)))) * .8;
+  } else if (k == 2) {
+    c = studio(rf) * vec3(.96, .97, 1.) + studio(normalize(rf + vec3(.05, .02, 0.))) * .12;
+    c = mix(c, vec3(.75, .8, .9), rim * .28);
+  } else if (k == 3) {
+    float grain = fbm(p * 11.);
+    c = mix(vec3(.62, .25, .14), vec3(.86, .42, .26), grain) * (.16 + .98 * lit + .14 * max(0., n.y));
+    c += vec3(1., .75, .6) * rim * .1;
+  } else {
+    float dust = fbm(p * 5.);
+    c = mix(vec3(.34, .335, .32), vec3(.72, .7, .66), dust) * (.05 + 1.15 * pow(lit, .85));
+  }
+  float edge = smoothstep(0., aa * 2.2, n.z);
+  return vec4(min(c, vec3(1.)), 1.) * mix(.0, 1., edge);
+}
+vec4 pick(int k, vec2 q, float aa){ return k == 1 ? fur(q, aa) : solid(k, q, aa); }
+void main(){
+  float aa = 1.5 * uPixel / uDisc.z; vec4 o;
+  float base = floor(uKind + .0001), f = clamp(uKind - base, 0., 1.);
+  /* 换材质时，一道边从下往上推过去 */
+  float front = vP.y * .42 + .5 + (noise(vec3(vP * 3.2, base)) - .5) * .26;
+  int k = int(base);
+  if (f > .001 && front < f * 1.5 - .25) k += 1;
+  o = pick(k, vP, aa);
+  float seam = f > .001 && f < .999 ? exp(-abs(front - (f * 1.5 - .25)) * 90.) : 0.;
+  o.rgb += vec3(1.) * seam * .55 * o.a;
+  /* 出场与离场：和一个纯白的圆互换 */
+  if (uBorn < .999) {
+    float d = length(vP), disc = 1. - smoothstep(1. - aa, 1. + aa, d);
+    float gate = smoothstep(0., .22, uBorn * 1.25 - (vP.y * .5 + .5) + (noise(vec3(vP * 5., 3.)) - .5) * .1);
+    o = mix(vec4(MOON, 1.) * disc, o, gate);
   }
   gl_FragColor = o * uFade;
 }`,
@@ -224,28 +310,29 @@ void main(){
   float only = 1. - smoothstep(1. - aa, 1. + aa, d);
   float k = mix(box * open, only, uRound) * uFade;
   if (k < .002) discard;
-  vec3 c = texture2D(uMap, vUv).rgb * mix(uDim, 1., only * .0);
+  vec3 c = texture2D(uMap, vUv).rgb * uDim;
   gl_FragColor = vec4(c * k, k);
 }`,
 };
 
-/** 作品的图：指针经过的地方化回像素。 */
+/** 拼好的画面：指针经过的地方化回像素，按住就整张散开。 */
 export const print = {
   vertex: /* glsl */ `
-uniform vec4 uRect; uniform float uZ;
+uniform vec4 uRect;
 varying vec2 vUv; varying vec2 vWorld;
-void main(){ vUv = vec2(position.x, -position.y) * .5 + .5; vWorld = uRect.xy + position.xy * uRect.zw; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, uZ, 1.); }`,
+void main(){ vUv = vec2(position.x, -position.y) * .5 + .5; vWorld = uRect.xy + position.xy * uRect.zw; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 0., 1.); }`,
   fragment: /* glsl */ `${COMMON}
-uniform sampler2D uMap; uniform float uFade, uDim, uBrush, uPixel; uniform vec4 uRect; uniform vec3 uPointer;
+uniform sampler2D uMap; uniform float uFade, uBrush, uPixel, uWide; uniform vec4 uRect; uniform vec3 uPointer;
 varying vec2 vUv; varying vec2 vWorld;
 void main(){
   vec2 e = (.5 - abs(vUv - .5)) * uRect.zw * 2.;
   float k = smoothstep(0., uPixel * 1.6, min(e.x, e.y)) * uFade;
   float near = length(vWorld - uPointer.xy);
   float cell = hash(floor(vWorld * 90.));
-  k *= mix(1., smoothstep(.13, .3, near + (cell - .5) * .11), uPointer.z * uBrush);
+  near -= uWide * 1.9;
+  k *= mix(1., smoothstep(.13, .3, near + (cell - .5) * .11), max(uPointer.z * uBrush, step(.004, uWide)));
   if (k < .002) discard;
-  gl_FragColor = vec4(texture2D(uMap, vUv).rgb * uDim * k, k);
+  gl_FragColor = vec4(texture2D(uMap, vUv).rgb * k, k);
 }`,
 };
 
@@ -253,16 +340,16 @@ void main(){
 export const points = {
   vertex: /* glsl */ `
 attribute vec3 aFrom, aTo; attribute vec3 cFrom, cTo; attribute float aSeed;
-uniform float uT, uSizeFrom, uSizeTo, uScreen, uBrush, uFlat;
+uniform float uT, uSizeFrom, uSizeTo, uScreen, uBrush, uFlat, uWide;
 uniform vec4 uPlaceFrom, uPlaceTo; uniform mat3 uSpinFrom, uSpinTo; uniform vec3 uPointer;
 varying vec3 vColor; varying float vRound; varying float vShade;
 float ease(float t){ return t * t * t * (t * (t * 6. - 15.) + 10.); }
 void main(){
   vec3 a = uSpinFrom * aFrom, b = uSpinTo * aTo;
-  float ballA = step(.5, uPlaceFrom.w), ballB = step(.5, uPlaceTo.w);
-  /* w 是图的宽高比；球用整数标记 */
-  vec3 pa = vec3(uPlaceFrom.xy, 0.) + a * uPlaceFrom.z * vec3(ballA > .5 ? 1. : fract(uPlaceFrom.w) * 2., 1., 1.);
-  vec3 pb = vec3(uPlaceTo.xy, 0.) + b * uPlaceTo.z * vec3(ballB > .5 ? 1. : fract(uPlaceTo.w) * 2., 1., 1.);
+  float ballA = step(4., uPlaceFrom.w), ballB = step(4., uPlaceTo.w);
+  /* w 是画面的宽高比，球记作 9 */
+  vec3 pa = vec3(uPlaceFrom.xy, 0.) + a * uPlaceFrom.z * vec3(ballA > .5 ? 1. : uPlaceFrom.w, 1., 1.);
+  vec3 pb = vec3(uPlaceTo.xy, 0.) + b * uPlaceTo.z * vec3(ballB > .5 ? 1. : uPlaceTo.w, 1., 1.);
   float wait = aSeed * .3 + .16 * (a.x * .5 + .5);
   float t = ease(clamp((uT * 1.46 - wait), 0., 1.));
   float lift = sin(t * 3.14159265);
@@ -276,6 +363,11 @@ void main(){
   float push = uPointer.z * uBrush * smoothstep(.34, 0., near);
   p.xy += normalize(away + 1e-4) * push * (.05 + .13 * aSeed);
   p.z += push * aSeed * .42;
+  /* 按住：从指尖炸开，越近越远 */
+  float blast = smoothstep(0., .5, uWide * 1.9 - near + .1) * smoothstep(0., .25, uWide);
+  p.xy += normalize(away + 1e-4) * blast * (.12 + aSeed * .62) + swirl.xy * blast * .16;
+  p.z += blast * (aSeed - .35) * 1.3;
+  push = max(push, blast);
   vColor = mix(cFrom, cTo, smoothstep(.25, .8, t));
   vec4 v = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * v;

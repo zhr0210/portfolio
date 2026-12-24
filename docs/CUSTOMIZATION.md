@@ -30,8 +30,8 @@
 
 首页保留原生滚动，滚动位置决定每一帧里圆、画面和文字的状态，往回滚沿原路返回。停止滚动和操作、离开首页、打开弹窗、页面隐藏时停止绘制。
 
-- `src/features/round/score.ts` 的 `STOPS` 给出每章位置，`WORK_STEP` 是每件作品占用的滚动长度。菜单、地址和顶部圆点都读这份数据。
-- `pose.ts` 的 `layout()` 集中了圆在每一章的位置与大小，`WALL` 是七件作品各自的位置。画面半高为 1，横向以画幅比为界。`tests/round.test.mjs` 会检查圆有没有跳动或出画。
+- `src/features/round/score.ts` 的 `STOPS` 给出每章位置，`LATER_STEP` 是每件「以后」占用的滚动长度。菜单、地址和顶部圆点都读这份数据。
+- `pose.ts` 的 `layout()` 集中了圆在每一章的位置与大小，`HANG` 是七张「以后」画面各自的位置。画面半高为 1，横向以画幅比为界。`tests/round.test.mjs` 会检查圆有没有跳动或出画。
 - 标题逐字变粗由 `stage.ts` 的 `letters()` 控制，离圆越近越粗。标题用到的汉字来自 `public/fonts/moon-sans.woff2`，这是 Noto Sans SC 可变字体的子集，字表在同目录 `moon-sans.txt`。改标题后若出现字体里没有的字，`npm test` 会列出缺字。补字分三步：把缺字加到 `moon-sans.txt` 末尾；从 [google/fonts 的 notosanssc 目录](https://github.com/google/fonts/tree/main/ofl/notosanssc)下载可变字体 `NotoSansSC[wght].ttf` 放到项目根目录（不要提交）；用 fonttools 重新生成：
 
   ```sh
@@ -39,17 +39,20 @@
   pyftsubset 'NotoSansSC[wght].ttf' --text-file=public/fonts/moon-sans.txt --flavor=woff2 --layout-features= --no-hinting --desubroutinize --output-file=public/fonts/moon-sans.woff2
   ```
 
-- 联想图、照片和片盘的素材在 `assets.ts`，更换方法见 [舞台素材说明](STAGE_ASSETS.md)。
-- 排版一章的正文取自 `projects.js` 里每件作品的 `decision`，改那里就会更新，字号自动调到刚好放满。
+- 联想图、五种材质的说明和七件「以后」都写在 `assets.ts`，更换方法见 [舞台素材说明](STAGE_ASSETS.md)。
+- 雕塑默认的两个字在 `stage.ts` 的 `sculpt.pair` 和 `Story.tsx` 的初始值里，两处一起改。
+- 海报的配色在 `poster.ts` 的 `INKS`，版面规矩在 `RULES`。加一条规矩，就是写一个只拿到纸、墨和圆的画图函数，墙上会自动用到。
+- 五种材质的形状与皮肤在 `glsl.ts` 的 `matter`，手碰到时的反应在 `stage.ts` 的 `feel()` 和 `poke()`。
+- 「以后」换一件：在 `assets.ts` 的 `LATER_LIST` 改年份、名字和说明，并替换 `public/images/later/` 里同名的图。竖图 1024×1280，横图 1280×1024，`m/` 是一半大小；横竖由 `pose.ts` 的 `HANG` 决定。增减件数时同步修改 `score.ts` 的 `LATER`。
 - 没有 WebGL 2 时改用静态图片，文字与入口不变。启用减少动态效果后，画面停在各章姿态上，用明暗切换。
 
 影像在 `src/features/reel/video-reel.config.js` 配置。替换 DEMO 时同步更新海报、演示标记和素材记录。独立验证见[影像实验说明](../experiments/ai-video/README.md)。
 
 ## 添加作品与联系方式
 
-作品在 `src/data/projects.js`：`title` 为中文标题，`en` 为英文标题，`decision` 是精选作品下的设计取舍，`description` 为详情介绍，`image` 为完整作品，`cover` 为预览图。素材放入 `public/images/`，路径从 `/images/` 开始。`frames` 是全景使用的预览片段，ID 从 0 连续排列，当前图集最多容纳 32 个片段，已用 28 个。
+作品在 `src/data/projects.js`：`title` 为中文标题，`en` 为英文标题，`decision` 是设计取舍，`description` 为详情介绍，`image` 为完整作品，`cover` 为预览图。素材放入 `public/images/`，路径从 `/images/` 开始。`frames` 是全景使用的预览片段，ID 从 0 连续排列，当前图集最多容纳 32 个片段，已用 28 个。
 
-首页的作品章读同一份数据：主图用 `cover`，旁边三张局部用 `/images/panorama/0N-02.webp` 到 `0N-04.webp`。增减作品时同步修改 `score.ts` 的 `WORKS`、`pose.ts` 的 `WALL`，以及界面里「七件作品」等文字。
+作品只在作品全景和长图索引里展示，首页不读这份数据。
 
 联系方式和简历在 `src/data/profile.js`。填写真实的邮箱和简历地址；联系表单生成邀约文字或邮件草稿，不自动发送。
 

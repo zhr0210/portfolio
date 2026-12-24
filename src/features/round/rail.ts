@@ -1,23 +1,29 @@
-import { END, STOPS, workStop, type SceneId } from './score';
+import { END, laterStop, STOPS, type SceneId } from './score.ts';
 
 /** React 与舞台之间的线。舞台启动后接管这些动作；WebGL 不可用时仍能滚动。 */
 export function createRail() {
   return {
     onFlat: () => {},
-    onWork: (_index: number) => {},
+    onLater: (_index: number) => {},
     onCard: (_index: number) => {},
-    onIris: (_open: number) => {},
-    onFrame: (_index: number) => {},
-    onTint: () => {},
+    onMatter: (_kind: number) => {},
+    /** 选中了一张海报，或把它放回墙上（-1）。 */
+    onPoster: (_id: number) => {},
     onPalette: (_index: number, _colors: string[]) => {},
     to: (_p: number, _instant?: boolean) => {},
-    /** 光圈开到多大，0–1；传 null 交还给滚动。 */
-    iris: (_value: number | null) => {},
-    /** 把片盘转到某一格。 */
-    frame: (_index: number) => {},
-    /** 调色光点的位置，圆心为 0，圆周为 1。 */
-    tint: (_x: number, _y: number) => {},
-    rect: (): DOMRect | null => null,
+    /** 换两个字，做一件新的雕塑。 */
+    spell: (_pair: string[]) => {},
+    /** 转到某一面：0 正面，0.5 墙角，1 侧面。 */
+    turn: (_side: number) => {},
+    /** 换一墙海报。 */
+    reprint: () => {},
+    /** 放大第几张；传 -1 放回去，不传就随手拿一张。 */
+    pick: (_id?: number) => {},
+    /** 把正在看的那一张画成大图。 */
+    save: (): Promise<Blob | null> => Promise.resolve(null),
+    matter: (_kind: number) => {},
+    /** 把当前画面拆散再拼回去。 */
+    burst: () => {},
     collect: () => {},
     request: () => {},
   };
@@ -25,8 +31,8 @@ export function createRail() {
 export type Rail = ReturnType<typeof createRail>;
 
 /** 顶部的圆点等距排开，章节长短不一，所以拖动位置要分段换算。 */
-const MARKS: SceneId[] = ['hero', 'me', 'type', 'dream', 'pieces', 'contact'];
-const STARTS = MARKS.map((id) => (id === 'pieces' ? workStop(0) : id === 'hero' ? 0 : STOPS[id]));
+const MARKS: SceneId[] = ['hero', 'me', 'form', 'dream', 'later', 'contact'];
+const STARTS = MARKS.map((id) => (id === 'later' ? laterStop(0) : STOPS[id]));
 export function moonAt(ratio: number) {
   const x = Math.min(1, Math.max(0, ratio)) * (MARKS.length - 1),
     i = Math.min(MARKS.length - 2, Math.floor(x));

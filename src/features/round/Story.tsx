@@ -8,26 +8,17 @@ import {
 } from 'react';
 import { asset } from '../../lib/assets.js';
 import { navigateScene } from '../../lib/ui.js';
-import { projects } from '../../data/projects.js';
 import { profile } from '../../data/profile.js';
-import { splitTitle } from '../reader/map';
-import { CARDS, PASSAGE, PLATE, REEL, SHOT } from './assets';
+import { CARDS, LATER_LIST, MATTERS } from './assets';
+import { twoOf } from './glyph';
 import { sideOf } from './pose';
 import { createRail } from './rail';
-import { FRAMES, STOPS, workStop, type SceneId } from './score';
+import { laterStop, STOPS, type SceneId } from './score';
 import { drive } from './stage';
 import './story.css';
 
-type Work = (typeof projects)[number];
-export type OpenWork = (work: Work, from: DOMRect | null) => void;
 type From = { x: number; y: number; r: number } | null;
-
-const STOPS_F = ['16', '11', '8', '5.6', '4', '2.8', '2', '1.4'];
-/** 开口大小换成光圈值：每开大一挡，数字除以根号二。 */
-const fNumber = (open: number) => {
-  const i = Math.round(Math.min(1, Math.max(0, open)) * (STOPS_F.length - 1));
-  return 'f/' + STOPS_F[i];
-};
+const WORLD = ['egg', 'moon', 'umbrella', 'orange', 'vinyl', 'eye'];
 
 /** 逐字排开，字重由舞台上的圆决定。读屏软件读到的是整句。 */
 const Glyphs = ({ text }: { text: string }) => (
@@ -56,50 +47,21 @@ function Lit({ lines, children }: { lines: string[]; children?: ReactNode }) {
 }
 function Beat({ id, label, children }: { id: SceneId; label: string; children: ReactNode }) {
   return (
-    <section className={'beat beat-' + id} data-beat={id} aria-label={label}>
+    <section className={'beat beat-' + id} data-beat={id} aria-label={label} tabIndex={-1}>
       {children}
     </section>
   );
 }
-/** 句子里的小画面，点一下就去那一章。 */
-function Chip({
-  to,
-  label,
-  images,
-  onGo,
-}: {
-  to: SceneId;
-  label: string;
-  images: string[];
-  onGo: (id: SceneId) => void;
-}) {
-  return (
-    <button type="button" className={'chip chip-' + to} aria-label={label} onClick={() => onGo(to)}>
-      {images.map((src, i) => (
-        <img
-          key={src}
-          src={asset(src)}
-          alt=""
-          draggable={false}
-          style={{ '--i': i, '--n': images.length } as CSSProperties}
-        />
-      ))}
-    </button>
-  );
-}
-
 export default function Story({
   space,
   reduced,
   onResume,
   onContact,
-  onWork,
 }: {
   space: string;
   reduced: boolean;
   onResume: () => void;
   onContact: (from: From) => void;
-  onWork: OpenWork;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const settings = useRef({ space, reduced });
@@ -107,101 +69,109 @@ export default function Story({
   const [rail] = useState(createRail);
   const [index, setIndex] = useState(0);
   const [card, setCard] = useState(0);
-  const [frame, setFrame] = useState(0);
-  const [iris, setIris] = useState(0.74);
-  const [look, setLook] = useState('');
+  const [kind, setKind] = useState(0);
+  const [held, setHeld] = useState(-1);
+  const [typed, setTyped] = useState('设计');
+  const [pair, setPair] = useState(['设', '计']);
   const [colors, setColors] = useState<string[][]>([]);
   const [said, setSaid] = useState('');
   const [flat, setFlat] = useState(false);
+  const composing = useRef(false);
+  const follow = useRef(false);
   const period = useRef<HTMLButtonElement>(null);
-  const work = projects[index];
-  const real = card >= CARDS.length;
+  const idea = LATER_LIST[index];
+  const blank = card >= CARDS.length;
 
   useLayoutEffect(() => {
-    rail.onWork = setIndex;
+    rail.onLater = setIndex;
     rail.onCard = setCard;
-    rail.onFrame = setFrame;
-    rail.onIris = setIris;
-    rail.onTint = () => setLook('');
+    rail.onMatter = setKind;
+    rail.onPoster = setHeld;
     rail.onPalette = (i, list) =>
       setColors((v) => {
         const next = [...v];
         next[i] = list;
         return next;
       });
-    rail.onFlat = () => setFlat(true);
+    rail.onFlat = () => {
+      setFlat(true);
+      setPair(['设', '计']);
+    };
     return drive(host.current!, rail, settings);
   }, [rail]);
   useLayoutEffect(() => {
     window.dispatchEvent(new Event('story-refresh'));
   }, [space, reduced]);
-  useLayoutEffect(() => rail.collect(), [rail, card, index, flat]);
+  useLayoutEffect(() => rail.collect(), [rail, card, index, kind, flat]);
   useEffect(() => {
-    // 松开滑杆后，继续滚动就交还给滚轮。
-    const release = () => rail.iris(null);
-    window.addEventListener('scroll', release, { passive: true });
-    return () => window.removeEventListener('scroll', release);
-  }, [rail]);
-  useEffect(() => {
-    // 一路经过的作品不逐个播报，停下来才念。
-    const timer = window.setTimeout(() => setSaid(projects[index].title), 700);
+    // 一路经过的不逐个播报，停下来才念。
+    const timer = window.setTimeout(() => setSaid(LATER_LIST[index].name), 700);
     return () => window.clearTimeout(timer);
   }, [index]);
 
-  const go = (id: SceneId) => rail.to(STOPS[id]);
-  const grade = (name: string, x: number, y: number) => {
-    setLook(name);
-    rail.tint(x, y);
+  useEffect(() => {
+    const arrive = () => {
+      if (!follow.current || host.current!.dataset.scene !== 'dream') return;
+      follow.current = false;
+      // 换场时新章节还没显出来，看得见了才接得住焦点。
+      window.setTimeout(() => {
+        if (document.activeElement === document.body)
+          host.current?.querySelector<HTMLElement>('.beat-dream')?.focus({ preventScroll: true });
+      }, 500);
+    };
+    window.addEventListener('story-scene', arrive);
+    return () => window.removeEventListener('story-scene', arrive);
+  }, []);
+  useEffect(() => {
+    if (held < 0) return;
+    const back = (e: KeyboardEvent) => e.key === 'Escape' && rail.pick(-1);
+    window.addEventListener('keydown', back);
+    return () => window.removeEventListener('keydown', back);
+  }, [rail, held]);
+
+  const rename = (text: string) => {
+    const next = twoOf(text);
+    if (!next.length) return;
+    setPair(next.length > 1 ? next : [next[0], next[0]]);
+    rail.spell(next);
+  };
+  const keep = async () => {
+    const blob = await rail.save();
+    if (!blob) return;
+    const url = URL.createObjectURL(blob),
+      a = document.createElement('a');
+    a.href = url;
+    a.download = '一个圆.png';
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
   const invite = () => {
     const r = period.current!.getBoundingClientRect();
     onContact({ x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 });
   };
-  const word = real ? '' : CARDS[card].name;
+  const word = blank ? '' : CARDS[card].name;
 
   return (
     <div className="story" ref={host}>
       {flat && (
         <div className="stills" aria-hidden>
-          <img data-beat="lens" src={asset(SHOT.src)} alt="" loading="lazy" />
-          <div
-            data-beat="cut"
-            style={{
-              backgroundImage: `url("${asset(REEL.small)}")`,
-              backgroundPosition: `${(frame % REEL.cols) * 20}% ${(Math.floor(frame / REEL.cols) * 100) / 3}%`,
-            }}
-          />
-          <div
-            data-beat="grade"
-            style={{
-              backgroundImage: `url("${asset(REEL.small)}")`,
-              backgroundPosition: '100% 100%',
-            }}
-          />
+          <img data-beat="form" src={asset('/images/later/still-form.webp')} alt="" />
+          <img data-beat="matter" src={asset(`/images/later/still-matter-${kind}.webp`)} alt="" />
+          {blank ? (
+            <div data-beat="dream" className="blank" />
+          ) : (
+            <img data-beat="dream" src={asset(`/images/round/m/${CARDS[card].id}.webp`)} alt="" />
+          )}
+          <img data-beat="light" src={asset('/images/round/m/bubble.webp')} alt="" />
           <img
-            data-beat="dream"
-            src={asset(real ? PLATE.src : `/images/round/m/${CARDS[card].id}.webp`)}
-            alt=""
-            loading="lazy"
-          />
-          <img data-beat="color" src={asset(PLATE.src)} alt="" loading="lazy" />
-          <img
-            data-beat="pieces"
+            data-beat="later"
             data-side={sideOf(index)}
-            src={asset(work.cover)}
+            src={asset(`/images/later/m/${idea.id}.webp`)}
             alt=""
-            loading="lazy"
           />
         </div>
       )}
       <canvas className="passage" aria-hidden />
-      <div className="f-scale" aria-hidden>
-        {STOPS_F.map((f, i) => (
-          <b key={f} style={{ '--k': i } as CSSProperties}>
-            {f}
-          </b>
-        ))}
-      </div>
 
       <Beat id="me" label="我">
         <h2 className="hello">
@@ -211,164 +181,82 @@ export default function Story({
             <Glyphs text="，" />
           </span>
           <span className="line">
-            <span className="phrase">
-              <Glyphs text="做平面" />
-              <Chip to="type" label="看平面" images={projects.map((p) => p.cover)} onGo={go} />
-              <Glyphs text="，" />
-            </span>
-            <span className="phrase">
-              <Glyphs text="拍照片" />
-              <Chip
-                to="lens"
-                label="看摄影"
-                images={[SHOT.src, '/images/panorama/07-03.webp', '/images/panorama/02-01.webp']}
-                onGo={go}
-              />
-              <Glyphs text="，" />
-            </span>
+            <Glyphs text="平面设计师。" />
           </span>
           <span className="line">
-            <span className="phrase">
-              <Glyphs text="剪片子" />
-              <Chip
-                to="cut"
-                label="看剪辑"
-                images={[
-                  '/images/about-crops/ceremony.webp',
-                  '/images/about-crops/corridor.webp',
-                  '/images/about-crops/detail.webp',
-                ]}
-                onGo={go}
-              />
-              <Glyphs text="。" />
-            </span>
-            <span className="phrase">
-              <b lang="en">AI</b>
-              <Chip
-                to="dream"
-                label="看 AI"
-                images={['moon', 'egg', 'umbrella', 'orange'].map(
-                  (id) => `/images/round/m/${id}.webp`,
-                )}
-                onGo={go}
-              />
-              <Glyphs text="是搭档，" />
-            </span>
-          </span>
-          <span className="line">
-            <Glyphs text="主意还是我拿" />
-            <span className="sr-only">。</span>
+            <Glyphs text="给我一个" />
+            <span className="sr-only">圆</span>
             <i className="full-stop" aria-hidden />
+            <Glyphs text="，" />
+          </span>
+          <span className="line">
+            <Glyphs text="还你一个" />
+            <button
+              type="button"
+              className="chip"
+              aria-label="世界，看看圆能变成什么"
+              onClick={(e) => {
+                // 键盘触发时，旧章节会失效，焦点要跟着到新的一章。
+                follow.current = e.detail === 0;
+                rail.to(STOPS.dream);
+              }}
+            >
+              {WORLD.map((id, i) => (
+                <img
+                  key={id}
+                  src={asset(`/images/round/m/${id}.webp`)}
+                  alt=""
+                  draggable={false}
+                  style={{ '--i': i } as CSSProperties}
+                />
+              ))}
+            </button>
+            <Glyphs text="。" />
           </span>
         </h2>
         <div className="signature">
-          <p>{profile.title}</p>
+          <p>往下滚，看它能变成什么。</p>
           <button className="act" onClick={onResume}>
             <i /> 能力档案
           </button>
         </div>
       </Beat>
 
-      <Beat id="type" label="手艺，排版">
-        <h2 className="sr-only">{PASSAGE.headline}</h2>
-        <p className="sr-only">{PASSAGE.text.slice(PASSAGE.headline.length)}</p>
-        <p className="under">
-          <b>品牌与平面设计</b>
-          这段话是七件作品各自的设计理由。{!flat && '圆走到哪，字就让到哪。'}
-        </p>
-      </Beat>
-
-      <Beat id="lens" label="手艺，摄影">
+      <Beat id="form" label="设计，换个角度">
         <h2>
-          <Lit lines={['对焦，', '是取舍。']} />
+          <Lit lines={['换个角度，', '是另一个字。']} />
         </h2>
         <div className="note">
-          <b>摄影与摄像</b>
           <p>
-            光圈开大，背景就化开，只剩一样东西是清楚的。
-            {!flat && '指着画面里的任何地方，焦点会跟过去。'}
+            正面看是「{pair[0]}」，侧面看是「{pair[1]}」，都是同一块东西。
+            {!flat && '拖动它转着看，或者换上你的两个字。'}
           </p>
           {!flat && (
-            <label className="dial">
-              <span>{fNumber(iris)}</span>
-              <input
-                type="range"
-                min={0.06}
-                max={1}
-                step={0.01}
-                value={iris}
-                aria-label="光圈"
-                aria-valuetext={fNumber(iris)}
-                style={{ '--at': (iris - 0.06) / 0.94 } as CSSProperties}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setIris(v);
-                  rail.iris(v);
-                }}
-              />
-            </label>
-          )}
-        </div>
-      </Beat>
-
-      <Beat id="cut" label="手艺，剪辑">
-        <h2>
-          <Lit lines={['下刀，', '是时机。']} />
-        </h2>
-        <div className="note">
-          <b>剪辑与专业调色</b>
-          <p>二十四格画面，取自七件作品。{!flat && '拨动片盘，停在你想下刀的那一格。'}</p>
-          {!flat && (
-            <label className="dial">
-              <span>
-                {frame + 1}
-                <small>／{FRAMES}</small>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={FRAMES - 1}
-                step={1}
-                value={frame}
-                aria-label="画格"
-                aria-valuetext={`第 ${frame + 1} 格，出自${projects[REEL.from[frame] - 1].title}`}
-                style={{ '--at': frame / (FRAMES - 1) } as CSSProperties}
-                onChange={(e) => rail.frame(Number(e.target.value))}
-              />
-            </label>
-          )}
-          <p className="credit">出自《{projects[REEL.from[frame] - 1].title}》</p>
-        </div>
-      </Beat>
-
-      <Beat id="grade" label="手艺，调色">
-        <h2>
-          <Lit lines={['调色，', '是分寸。']} />
-        </h2>
-        <div className="note">
-          <b>剪辑与专业调色</b>
-          <p>
-            {!flat && '把光点推向一种颜色，'}亮部跟过去，暗部往反方向退。
-            {!flat && '外圈是每种颜色在画面里的分量。'}
-          </p>
-          {!flat && (
-            <div className="looks" role="group" aria-label="调色方向">
-              {(
-                [
-                  ['冷', -0.5, -0.3],
-                  ['暖', 0.62, 0.34],
-                  ['绿', -0.3, 0.6],
-                  ['原片', 0, 0],
-                ] as const
-              ).map(([name, x, y]) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="act"
-                  aria-pressed={look === name}
-                  onClick={() => grade(name, x, y)}
-                >
-                  <i /> {name}
+            <div className="looks">
+              <label className="two">
+                <span className="sr-only">换两个字</span>
+                <input
+                  value={typed}
+                  maxLength={8}
+                  spellCheck={false}
+                  autoComplete="off"
+                  onFocus={(e) => e.target.select()}
+                  onCompositionStart={() => (composing.current = true)}
+                  onCompositionEnd={(e) => {
+                    composing.current = false;
+                    rename(e.currentTarget.value);
+                  }}
+                  onChange={(e) => {
+                    setTyped(e.target.value);
+                    if (!composing.current) rename(e.target.value);
+                  }}
+                  onBlur={() => setTyped(pair.join(''))}
+                />
+              </label>
+              {pair.map((ch, i) => (
+                <button key={i} type="button" className="act" onClick={() => rail.turn(i)}>
+                  <i /> {i ? '侧面' : '正面'}
+                  <span className="sr-only">，{ch}</span>
                 </button>
               ))}
             </div>
@@ -376,10 +264,73 @@ export default function Story({
         </div>
       </Beat>
 
+      <Beat id="poster" label="设计，海报墙">
+        <h2>
+          <Lit lines={['同一个圆，', '一墙海报。']} />
+        </h2>
+        <div className="note">
+          <p>
+            没有一张是提前画好的。圆挪到哪里，版面就重排到哪里。
+            {held < 0
+              ? '动动指针或手指，它们一起变；点一张，拿出来玩。'
+              : '在画面里移动，喜欢哪一版，点一下定住。'}
+          </p>
+          <div className="looks">
+            {held < 0 ? (
+              <>
+                <button type="button" className="act" onClick={() => rail.reprint()}>
+                  <i /> 换一墙
+                </button>
+                <button type="button" className="act" onClick={() => rail.pick()}>
+                  <i /> 抽一张
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="act" onClick={() => void keep()}>
+                  <i /> 拿走这张
+                </button>
+                <button type="button" className="act" onClick={() => rail.pick(-1)}>
+                  <i /> 放回去
+                </button>
+                <button type="button" className="act" onClick={() => rail.pick()}>
+                  <i /> 挪一下圆
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </Beat>
+
+      <Beat id="matter" label="设计，圆的脾气">
+        <h2>
+          <Lit lines={['圆的，', '也有脾气。']} />
+        </h2>
+        <div className="note">
+          <p className="temper" key={kind}>
+            <b>{MATTERS[kind].name}</b>
+            {MATTERS[kind].text}
+          </p>
+          <div className="looks" role="group" aria-label="换一种材质">
+            {MATTERS.map((m, i) => (
+              <button
+                key={m.name}
+                type="button"
+                className="act"
+                aria-pressed={kind === i}
+                onClick={() => rail.matter(i)}
+              >
+                <i /> {m.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Beat>
+
       <Beat id="dream" label="联想">
-        <h2 data-real={real || undefined}>
-          {real ? (
-            <Lit lines={['也可以是', '真的一盘菜。']} key="real" />
+        <h2>
+          {blank ? (
+            <Lit lines={['剩下的，', '你来想。']} key="blank" />
           ) : (
             <>
               <Lit lines={['一个圆，', '可以是']} />
@@ -390,67 +341,67 @@ export default function Story({
           )}
         </h2>
         <div className="note">
-          <b>AI 创意工作流</b>
-          {real ? (
-            <p>前面的都是想象。这一盘潮式鱼饭卷，出自《春馔》。</p>
+          {blank ? (
+            <p>三十种答案翻完了，圆又空了出来。</p>
           ) : (
             <p>
               我只给 AI 一个圆，剩下的由它想。
-              {!flat && '按住画面，它会一直想下去；松手，就是选中。'}
+              {!flat && '按住画面，它会一直想下去。'}
             </p>
           )}
         </div>
       </Beat>
 
-      <Beat id="color" label="作品的颜色">
+      <Beat id="light" label="白光里的颜色">
         <h2>
-          <Lit lines={['七件作品，', '散开是这些颜色。']} />
+          <Lit lines={['白的，', '拆开是所有颜色。']} />
         </h2>
-        <p className="under">
-          每一粒都是作品里的一个像素，按色相、饱和度和明度排好。{!flat && '拖动它，转着看。'}
-        </p>
+        <p className="under">一束白光里，本来就什么颜色都有。{!flat && '拖动它，转着看。'}</p>
       </Beat>
 
-      <Beat id="pieces" label="作品">
-        <button
-          className="print-hit"
-          tabIndex={-1}
-          aria-hidden
-          onClick={() => onWork(work, rail.rect())}
-        />
+      <Beat id="later" label="还没发生的设计">
         <p className="sr-only" role="status">
           {said}
         </p>
         <div className="caption" data-side={sideOf(index)}>
-          <h2>
-            <Lit lines={splitTitle(work.title)} key={work.id} />
-          </h2>
+          <b className="year" key={idea.year} aria-hidden>
+            <Glyphs text={idea.year} />
+          </b>
           <div className="reason">
-            <p className="work-en" lang="en">
-              {work.en}
+            <p className="count">
+              还没发生的设计 {index + 1}／{LATER_LIST.length}
             </p>
-            <p>{work.decision}</p>
-            <ul className="tones" aria-label="取自画面的颜色">
+            <h2>
+              <span className="sr-only">{idea.year} 年，</span>
+              {idea.name}
+            </h2>
+            <p>{idea.text}</p>
+            <ul className="tones" aria-hidden>
               {(colors[index] ?? []).map((c) => (
-                <li key={c} style={{ background: c }}>
-                  <span>{c}</span>
-                </li>
+                <li key={c} style={{ background: c }} />
               ))}
             </ul>
-            <button className="act" onClick={() => onWork(work, rail.rect())}>
-              <i /> 读完整长图
-            </button>
+            {!flat && (
+              <button className="act" onClick={() => rail.burst()}>
+                <i /> 拆开再拼
+              </button>
+            )}
           </div>
         </div>
-        <ol className="work-moons" aria-label="七件作品">
-          {projects.map((item, i) => (
+        <ol className="work-moons" aria-label="七件还没发生的设计">
+          {LATER_LIST.map((item, i) => (
             <li key={item.id}>
               <button
-                aria-label={item.title}
+                aria-label={`${item.year}，${item.name}`}
                 aria-current={i === index ? 'true' : undefined}
-                onClick={() => rail.to(workStop(i))}
+                onClick={() => rail.to(laterStop(i))}
               >
-                <img src={asset(item.cover)} alt="" loading="lazy" draggable={false} />
+                <img
+                  src={asset(`/images/later/m/${item.id}.webp`)}
+                  alt=""
+                  loading="lazy"
+                  draggable={false}
+                />
               </button>
             </li>
           ))}
@@ -464,6 +415,7 @@ export default function Story({
           </Lit>
         </h2>
         <div className="end">
+          <p>前面那些还没发生。已经发生的，都在作品全景里。</p>
           <button className="act act-big" onClick={invite}>
             <i /> 写一封邀约
           </button>

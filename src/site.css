@@ -91,11 +91,17 @@ body:not([data-intro-active='true'])
   translate: -72% 0;
   transition: translate 0.45s var(--out);
 }
-.act:is(:hover, :focus-visible, [aria-pressed='true']) > i::before {
+.act:is(:focus-visible, [aria-pressed='true']) > i::before {
   translate: 0;
 }
-.act[aria-pressed='false']:not(:hover, :focus-visible) > i::before {
+.act[aria-pressed='false']:not(:focus-visible) > i::before {
   translate: -101% 0;
+}
+/* 触屏点过之后会一直算悬停，所以只给鼠标用。 */
+@media (hover: hover) {
+  .act:is(:hover, [aria-pressed='false']:hover) > i::before {
+    translate: 0;
+  }
 }
 .act-big {
   gap: 20px;
@@ -138,6 +144,7 @@ body:not([data-intro-active='true'])
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 44px;
   min-height: 44px;
 }
 .nav-chapter span {
@@ -339,6 +346,7 @@ body[data-menu]
 }
 .menu li button {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: 0.36em;
   padding: 0 0.3em 0 0;
@@ -562,7 +570,7 @@ body[data-space-switching] .flow-panorama-controls {
   white-space: nowrap;
 }
 .letter .keep input {
-  max-width: calc(100% - 1.4em);
+  max-width: calc(100vw - 2 * var(--edge) - 1.6em);
 }
 .letter select {
   margin: 0 0.16em 0 0;
@@ -840,7 +848,7 @@ body[data-space-switching] .flow-panorama-controls {
     display: none;
   }
   .moons {
-    grid-template-columns: repeat(7, 21px);
+    grid-template-columns: repeat(6, 21px);
   }
   .moons i {
     width: 9px;

@@ -2,50 +2,49 @@ import { Matrix3, Matrix4, type Texture, type Vector2, type Vector3, type Vector
 import { siteConfig } from '../../config/site';
 import { asset } from '../../lib/assets.js';
 import {
+  BREAK,
   chapterFor,
   clamp,
   DREAM,
   dreamAt,
   ease,
   END,
-  FRAMES,
   follow,
+  FORM,
   fromEdge,
-  irisAt,
+  LATER,
+  LATER_END,
+  matterAt,
+  MATTER_STOPS,
   mix,
   pixelsAt,
-  playing,
   presence,
-  reelAt,
   rest,
   sceneAt,
   sceneFor,
   smooth,
   STOPS,
+  turnAt,
+  WALL,
   weight,
-  WORKS,
-  WORKS_AT,
-  WORKS_END,
   type SceneId,
 } from './score';
 import {
-  beadAt,
   COVER,
   discAt,
   finaleAt,
+  isWide,
   lampAt,
   layout,
   printAt,
-  sidesAt,
   type Disc,
   type Layout,
-  type Rect,
 } from './pose';
-import { DECK, EYE, pack, Stage, texture, u, type Packed, type Quad } from './gl';
-import { ball, disc as discCloud, palette, sheet, spark, type Cloud } from './pixels';
-import { spectrum, type Tint } from './grade';
-import { fit, flow, type Page } from './typeset';
-import { CARDS, HALF, PASSAGE, PLATE, REEL, SHOT } from './assets';
+import { DECK, DENTS, EYE, pack, spell, Stage, texture, u, type Packed, type Quad } from './gl';
+import { ball, hsl, luma, noise, palette, sheet, spark } from './pixels';
+import { bridge, distance, GRID, SPAN } from './glyph';
+import { gallery } from './gallery';
+import { CARDS, HALF, LATER_LIST, PRISM } from './assets';
 import type { Rail } from './rail';
 
 type SiteWindow = Window & {
@@ -63,20 +62,38 @@ async function load(path: string) {
   return img;
 }
 /** 把图片缩到指定大小，读出像素。 */
-function read(img: HTMLImageElement, w: number, h: number, part?: number[]) {
+function read(img: HTMLImageElement, w: number, h: number) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true })!;
   x.imageSmoothingQuality = 'high';
-  if (part) x.drawImage(img, part[0], part[1], part[2], part[3], 0, 0, w, h);
-  else x.drawImage(img, 0, 0, w, h);
+  x.drawImage(img, 0, 0, w, h);
   return x.getImageData(0, 0, w, h).data;
+}
+/** 把一个字写到最大，变成雕塑的底稿。 */
+function carve(text: string, face: string) {
+  const c = document.createElement('canvas');
+  c.width = c.height = GRID;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.font = `900 100px ${face}`;
+  const m = x.measureText(text),
+    w = Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
+    h = Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent),
+    full = GRID / SPAN;
+  // 尽量撑满，横竖最多差两成，字才不变形。
+  const k = Math.min(full / w, full / h),
+    sx = Math.min(full / w, k * 1.2),
+    sy = Math.min(full / h, k * 1.2);
+  x.setTransform(sx, 0, 0, sy, GRID / 2, GRID / 2);
+  x.fillText(text, m.actualBoundingBoxLeft - w / 2, m.actualBoundingBoxAscent - h / 2);
+  const data = x.getImageData(0, 0, GRID, GRID).data;
+  return distance(
+    bridge(Float32Array.from({ length: GRID * GRID }, (_, i) => data[i * 4 + 3] / 255)),
+  );
 }
 /** 让出主线程，免得一口气排完九张画面的像素。 */
 const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
-const slice = (work: number, part: number) => `/images/panorama/0${work + 1}-0${part}.webp`;
-const TAU = Math.PI * 2;
 
 export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
   const win = window as SiteWindow,
@@ -97,11 +114,8 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
   let beats = collect();
   const stop = host.querySelector<HTMLElement>('.full-stop')!,
     period = host.querySelector<HTMLElement>('.period')!,
-    works = host.querySelector<HTMLElement>('[data-beat="pieces"]')!,
-    hit = host.querySelector<HTMLElement>('.print-hit')!,
-    scale = host.querySelector<HTMLElement>('.f-scale')!,
+    future = host.querySelector<HTMLElement>('[data-beat="later"]')!,
     sheetEl = host.querySelector<HTMLCanvasElement>('.passage')!,
-    ink = sheetEl.getContext('2d')!,
     bar = document.querySelector<HTMLElement>('.site-nav');
   run.style.setProperty('--take', String(END));
 
@@ -114,7 +128,7 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     plan: Layout = layout(aspect, phone, h < (aspect < 0.8 ? 700 : 480)),
     span = 1,
     quality = 1;
-  // 每张画面的像素数。横竖比与作品封面一致。
+  // 每张画面的像素数。横图把行列对调，数目不变。
   const cols = phone ? 112 : 176,
     rows = Math.round(cols / COVER),
     count = cols * rows;
@@ -150,10 +164,9 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     dead = false,
     measured = false;
   let scene: SceneId | '' = '',
-    workIndex = -1,
+    laterIndex = -1,
     cardIndex = -1,
-    frameIndex = -1,
-    irisShown = -1;
+    matterIndex = -1;
   let auto: { from: number; to: number; birth: number; duration: number } | null = null;
   const pointer = {
     stir: 0,
@@ -166,25 +179,32 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     touch: false,
   };
 
-  /* ---------- 四件手艺与联想的手动状态 ---------- */
-  const iris = { by: null as number | null, hold: 0, last: 0.74 };
-  const focus = { goal: 0.5, now: 0.5, set: false };
-  const wheel = {
-    spin: 0,
-    speed: 0,
-    grab: null as null | { id: number; angle: number; at: number },
-  };
-  const tint = { x: 0, y: 0, gx: 0, gy: 0, mine: false, grab: -1, drawn: '' };
-  const spree = { id: -1, extra: 0, beat: 0, at: 0 };
-  const globe = {
+  /* ---------- 各章的手动状态 ---------- */
+  const sculpt = {
     yaw: 0,
     pitch: 0,
     gy: 0,
     gp: 0,
-    grab: null as null | { id: number; x: number; y: number },
+    at: 0,
+    grab: -1,
+    pair: ['设', '计'],
+    morph: 0,
+    next: null as Texture | null,
   };
-  let depth: Uint8ClampedArray | null = null,
-    swatch: Uint8ClampedArray | null = null;
+  type Dent = { n: [number, number, number]; w: number; v: number; goal: number };
+  const touchy = {
+    grab: -1,
+    energy: 0,
+    flow: 0,
+    q: 0,
+    hand: { x: 0, y: 0, z: 1, w: 0 },
+    jelly: [] as Dent[],
+    clay: [] as Dent[],
+  };
+  const spree = { id: -1, extra: 0, beat: 0, at: 0 };
+  const globe = { yaw: 0, pitch: 0, gy: 0, gp: 0, grab: -1 };
+  /** 按住就散开：wide 是散开了多少。 */
+  const blast = { id: -1, wide: 0, until: 0, x: 0, y: 0 };
 
   const visible = () =>
     !dead &&
@@ -194,6 +214,8 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
   const demand = () => {
     if (!raf && visible()) raf = requestAnimationFrame(tick);
   };
+  /** 画面实际停在哪里：减少动态时，每章只停在一个姿态上。 */
+  const drawn = () => (settings.current.reduced ? rest(p) : p);
   const actual = () => clamp(scrollY / span) * END;
   /** 屏幕像素与舞台单位互换。 */
   const toStage = (px: number, py: number) => ({
@@ -230,104 +252,38 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       const limit = phone ? 2_600_000 : 5_200_000;
       stage.resize(w, h, Math.min(devicePixelRatio || 1, 2, Math.sqrt(limit / (w * h))) * quality);
     }
-    setType();
+    const title = host.querySelector('[data-beat="poster"] h2')!.getBoundingClientRect().top;
+    show.resize(
+      w,
+      h,
+      plan,
+      Math.min(2, devicePixelRatio || 1),
+      title - gate.getBoundingClientRect().top,
+    );
   }
 
-  /* ---------- 排版 ---------- */
-  const chars = [...PASSAGE.text],
-    letters_ = chars.map(() => ({ x: 0, y: 0, k: 0 }));
-  let page: Page = { left: 0, right: 1, top: 0, bottom: 1 },
-    em = 20,
-    typed = false,
-    face = '';
-  function setType() {
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    sheetEl.width = Math.round(w * dpr);
-    sheetEl.height = Math.round(h * dpr);
-    const edge = parseFloat(getComputedStyle(scale).getPropertyValue('--edge-px')) || w * 0.05;
-    const low = h < 540;
-    page = {
-      left: edge,
-      right: w - edge,
-      top: low ? 64 : Math.max(84, h * 0.115),
-      bottom: h - (low ? 20 : plan.phone ? Math.max(118, h * 0.17) : h * 0.13),
-    };
-    em = fit(PASSAGE.text, PASSAGE.head, page, (plan.type.r * h) / 2 + 14, plan.phone ? 34 : 64);
-    face = getComputedStyle(period).fontFamily;
-    typed = false;
-  }
-  /** 返回字是否还在移动。 */
-  function typeset(d: Disc, show: number, dt: number, still: boolean) {
-    const c = toPixel(d.x, d.y),
-      r = (d.r * h) / 2;
-    const slots = flow(PASSAGE.text, PASSAGE.head, page, em, { ...c, r: r + em * 0.36 });
-    const pull = still || !typed ? 1 : 1 - Math.exp(-dt / 85);
-    typed = true;
-    let far = 0;
-    const dpr = sheetEl.width / w;
-    ink.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ink.clearRect(0, 0, w, h);
-    ink.textBaseline = 'middle';
-    ink.textAlign = 'center';
-    ink.fillStyle = '#fbfbf8';
-    const reach = Math.min(w, h) * 0.62;
-    let font = '';
-    slots.forEach((s, i) => {
-      const g = letters_[i];
-      const gx = s.x + s.size / 2,
-        gy = s.y + s.size / 2;
-      g.x += (gx - g.x) * pull;
-      g.y += (gy - g.y) * pull;
-      far = Math.max(far, Math.abs(gx - g.x), Math.abs(gy - g.y));
-      const near = Math.exp(
-        -Math.pow(Math.max(0, Math.hypot(g.x - c.x, g.y - c.y) - r) / reach, 2) * 3,
-      );
-      // 从圆边开始一圈一圈显出来，离场时原路收回。
-      const birth = clamp(
-        show * 1.9 - 0.9 * clamp(Math.hypot(g.x - c.x, g.y - c.y) / Math.hypot(w, h)),
-      );
-      if (birth <= 0.002) return;
-      const big = i < PASSAGE.head;
-      const wght = Math.round((big ? mix(420, 900, near) : mix(170, 820, near)) / 40) * 40;
-      const next = `${wght} ${s.size.toFixed(1)}px ${face}`;
-      if (next !== font) ink.font = font = next;
-      ink.globalAlpha = birth * (big ? mix(0.75, 1, near) : mix(0.46, 1, near));
-      ink.fillText(chars[i], g.x, g.y);
-    });
-    ink.globalAlpha = 1;
-    if (!stage) {
-      // 没有 WebGL 时，圆也由这张画布来画。
-      ink.globalAlpha = show;
-      ink.beginPath();
-      ink.arc(c.x, c.y, r, 0, TAU);
-      ink.fill();
-      ink.globalAlpha = 1;
-    }
-    return far > 0.4;
-  }
+  const show = gallery(sheetEl, rail);
 
   /* ---------- 素材 ---------- */
-  const lit = { lens: false, reel: false, plate: false, covers: 0 };
-  const ready = { lens: 0, reel: 0 };
+  const lit = { form: false, ball: false, later: 0 };
   const cards = CARDS.map(() => ({
     state: 'idle' as 'idle' | 'loading' | 'ready',
     map: null as Texture | null,
     until: 0,
     tries: 0,
   }));
-  let plateMap: Texture | null = null;
-  const covers: (Texture | null)[] = Array.from({ length: WORKS }, () => null);
-  const details = Array.from({ length: WORKS }, () => ({
-    state: 'idle' as 'idle' | 'loading' | 'ready',
-    maps: [] as Texture[],
-    until: 0,
-    tries: 0,
-  }));
-  /** 0 盘子，1 色球，2–8 作品，9 白光。 */
-  const clouds: (Packed | null)[] = Array.from({ length: WORKS + 3 }, () => null);
+  let blankMap: Texture | null = null;
+  const covers: (Texture | null)[] = Array.from({ length: LATER }, () => null);
+  /** 0 白光，1 色球，2–8 七张画面，9 收成一点。 */
+  const clouds: (Packed | null)[] = Array.from({ length: LATER + 3 }, () => null);
   let loading = false;
   let refill = 0;
 
+  const letterface = () => getComputedStyle(period).fontFamily;
+  const model = (pair: string[]) => {
+    const face = letterface();
+    return spell(carve(pair[0], face), carve(pair[1] ?? pair[0], face));
+  };
   async function begin() {
     if (loading || flat || dead) return;
     loading = true;
@@ -343,75 +299,78 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       }
     };
     await part(
-      () => lit.lens,
+      () => lit.form,
       async (s) => {
-        const [map, z] = await Promise.all([load(SHOT.src), load(SHOT.depth)]);
-        if (dead) return;
-        u(s.lens).uMap.value = texture(map, { mips: false });
-        u(s.lens).uDepth.value = texture(z, { mips: false });
-        depth = read(z, 96, 96);
-        focus.goal = focus.now = depthAt(SHOT.focus[0], SHOT.focus[1]);
-        lit.lens = true;
+        // 字体到了再刻，否则刻出来的是系统字。
+        await document.fonts.load(`900 40px ${letterface()}`, sculpt.pair.join(''));
+        if (dead || lit.form) return;
+        u(s.form).uSpell.value = model(sculpt.pair);
+        lit.form = true;
       },
     );
     await part(
-      () => lit.reel,
-      async (s) => {
-        const img = await load(phone ? REEL.small : REEL.src);
+      () => lit.ball,
+      async () => {
+        // 按色相分成十八格，每格取一样多，球上才什么颜色都有。
+        const bins: number[][] = Array.from({ length: 18 }, () => []);
+        const images = await Promise.all(PRISM.map((id) => load(`/images/round/m/${id}.webp`)));
         if (dead) return;
-        u(s.wheel).uAtlas.value = texture(img, { mips: false });
-        const side = img.naturalWidth / REEL.cols,
-          i = FRAMES - 1;
-        swatch = read(img, 56, 56, [
-          (i % REEL.cols) * side,
-          Math.floor(i / REEL.cols) * side,
-          side,
-          side,
-        ]);
-        tint.drawn = '';
-        lit.reel = true;
-      },
-    );
-    await part(
-      () => lit.plate,
-      async (s) => {
-        const img = await load(PLATE.src);
-        if (dead) return;
-        plateMap = texture(img, { anisotropy: s.anisotropy });
-        const side = 420;
-        clouds[0] = pack(discCloud(read(img, side, side), side, count));
-        clouds[WORKS + 2] = pack(spark(count));
-        lit.plate = true;
-      },
-    );
-    await part(
-      () => lit.covers === WORKS,
-      async (s) => {
-        const kept: Cloud[] = [];
-        for (let i = 0; i < WORKS; i++) {
-          const img = await load(slice(i, 1));
-          if (dead) return;
-          covers[i] ??= texture(img, { anisotropy: s.anisotropy });
-          const data = read(img, cols, rows);
-          rail.onPalette(i, palette(read(img, 64, 82)));
-          kept[i] = sheet(data, cols, rows);
-          clouds[i + 2] = pack(kept[i]);
+        const white = document.createElement('canvas');
+        white.width = white.height = 4;
+        const x = white.getContext('2d')!;
+        x.fillStyle = '#fbfbf8';
+        x.fillRect(0, 0, 4, 4);
+        blankMap = texture(white, { mips: false });
+        clouds[0] = clouds[LATER + 2] = pack(spark(count));
+        for (const img of images) {
+          const data = read(img, 72, 72);
+          for (let i = 0; i < data.length; i += 4) {
+            const rgb = [data[i], data[i + 1], data[i + 2]] as const,
+              [hue, sat] = hsl(...rgb);
+            // 太暗的和发灰的只留一点，球才有颜色。
+            if (luma(...rgb) > 38 && (sat > 0.42 || noise(i) < 0.12))
+              bins[Math.min(17, Math.floor(hue * 18))].push(...rgb);
+          }
           await breathe();
         }
-        clouds[1] = pack(ball(kept, count));
-        lit.covers = WORKS;
+        const full = bins.filter((bin) => bin.length > 240),
+          color = new Uint8Array(full.length * 4000 * 3);
+        full.forEach((bin, b) => {
+          for (let i = 0; i < 4000; i++) {
+            const at = Math.floor(noise(b * 4000 + i) * (bin.length / 3)) * 3;
+            color.set(bin.slice(at, at + 3), (b * 4000 + i) * 3);
+          }
+        });
+        const source = {
+          place: new Float32Array(),
+          color,
+          aspect: 1,
+          grid: 0,
+        };
+        clouds[1] = pack(ball([source], count));
+        lit.ball = true;
+      },
+    );
+    await part(
+      () => lit.later === LATER,
+      async (s) => {
+        for (let i = 0; i < LATER; i++) {
+          if (covers[i]) continue;
+          const img = await load(`/images/later/${phone ? 'm/' : ''}${LATER_LIST[i].id}.webp`);
+          if (dead) return;
+          const [x, y] = isWide(i) ? [rows, cols] : [cols, rows];
+          clouds[i + 2] = pack(sheet(read(img, x, y), x, y));
+          covers[i] = texture(img, { anisotropy: s.anisotropy });
+          rail.onPalette(i, palette(read(img, 64, 64)));
+          lit.later = i + 1;
+          await breathe();
+        }
       },
     );
     loading = false;
-    if (failed && !dead && retries < 5)
-      retry = window.setTimeout(() => void begin(), 1200 * 2 ** retries++);
+    if (failed && !dead)
+      retry = window.setTimeout(() => void begin(), Math.min(30_000, 1200 * 2 ** retries++));
   }
-  const depthAt = (x: number, y: number) =>
-    depth
-      ? depth[
-          (Math.floor(clamp(y, 0, 0.999) * 96) * 96 + Math.floor(clamp(x, 0, 0.999) * 96)) * 4
-        ] / 255
-      : 0.5;
 
   /** 失败后隔一会儿再试，间隔逐次加长。 */
   type Entry = { state: 'idle' | 'loading' | 'ready'; until: number; tries: number };
@@ -453,17 +412,6 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       }
     });
   }
-  function stockWorks(index: number) {
-    details.forEach((entry, i) => {
-      if (Math.abs(i - index) <= 1)
-        fetchInto(entry, async () => {
-          const got = await Promise.all([2, 3, 4].map((k) => load(slice(i, k))));
-          if (!dead && stage)
-            entry.maps = got.map((img) => texture(img, { anisotropy: stage!.anisotropy }));
-        });
-    });
-  }
-
   /* ---------- 绘制 ---------- */
   const spinA = new Matrix3(),
     spinB = new Matrix3(),
@@ -479,140 +427,95 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       pixel = 2 / (h * ratio),
       still = settings.current.reduced;
     const go = (ms: number) => (still ? 1 : 1 - Math.exp(-dt / ms));
-    for (const key of ['lens', 'reel'] as const)
-      if (lit[key] && ready[key] < 1) {
-        ready[key] = clamp(ready[key] + dt / 420);
-        busy = true;
-      }
-    for (const mesh of [s.orb, s.lens, s.wheel, ...s.deck, ...s.sides, ...s.prints])
+    for (const mesh of [s.orb, s.form, s.matter, ...s.deck, ...s.prints])
       u(mesh).uPixel.value = pixel;
 
     /* 主圆 */
-    const dot = q < 2.3 ? spot(stop) : { x: 0, y: 0, r: 0.04 };
-    const d = discAt(q, aspect, plan, dot);
-    // 排版一章里，圆跟着指针走；离章前交还给滚动。
-    const steer = smooth(2.12, 2.3, q) * (1 - smooth(3.0, 3.16, q)) * pointer.on;
-    if (steer > 0.001) {
-      d.x = mix(d.x, clamp(pointer.x * aspect, -aspect + d.r * 0.5, aspect - d.r * 0.5), steer);
-      d.y = mix(d.y, clamp(pointer.y, -0.9, 0.9), steer);
+    const dot = q < 2.6 ? spot(stop) : { x: 0, y: 0, r: 0.04 };
+    const turn = turnAt(q);
+    const d = discAt(q, aspect, plan, dot, turn);
+    const px = pixelsAt(q);
+    const end = finaleAt(q, aspect, plan, q > LATER_END ? spot(period) : dot);
+
+    /* 雕塑 */
+    if (Math.abs(p - sculpt.at) > 0.03 && sculpt.grab < 0) sculpt.gy = sculpt.gp = 0;
+    sculpt.yaw += (sculpt.gy - sculpt.yaw) * go(sculpt.grab < 0 ? 210 : 70);
+    sculpt.pitch += (sculpt.gp - sculpt.pitch) * go(sculpt.grab < 0 ? 210 : 70);
+    if (Math.abs(sculpt.gy - sculpt.yaw) + Math.abs(sculpt.gp - sculpt.pitch) > 0.002) busy = true;
+    s.form.visible = lit.form && q > FORM.from && q < FORM.to + 0.1;
+    if (s.form.visible) {
+      const f = u(s.form),
+        az = (turn * Math.PI) / 2 + sculpt.yaw,
+        corner = Math.pow(Math.sin(az * 2), 2),
+        grow = ease(FORM.from + 0.06, FORM.born + 0.2, q);
+      if (sculpt.next) {
+        f.uNext.value = sculpt.next;
+        sculpt.morph = still ? 1 : clamp(sculpt.morph + dt / 620);
+        f.uMorph.value = smooth(0, 1, sculpt.morph);
+        if (sculpt.morph >= 1) {
+          (f.uSpell.value as Texture).dispose();
+          f.uSpell.value = sculpt.next;
+          f.uMorph.value = 0;
+          sculpt.next = null;
+        }
+        busy = true;
+      }
+      const place = {
+          x: plan.form.x,
+          y: plan.form.y,
+          r: mix(plan.form.r, plan.form.corner, corner),
+        },
+        el = 0.3 * corner + sculpt.pitch;
+      setDisc(s.form, place);
+      (f.uView.value as Vector2).set(az, el);
+      f.uGrow.value = grow;
+      f.uFade.value =
+        smooth(FORM.from, FORM.from + 0.2, q) * (1 - smooth(FORM.to - 0.2, FORM.to + 0.04, q));
+      // 灯跟着指针走，离章前交还给滚动。
+      const steer = smooth(FORM.born, 2.6, q) * (1 - smooth(3.76, 3.94, q)) * pointer.on;
+      if (steer > 0.001) {
+        // 只在画面这一侧活动，不压到文字和按钮上。
+        d.x = mix(
+          d.x,
+          clamp(pointer.x * aspect, plan.phone ? -aspect : -0.12 * aspect, aspect),
+          steer,
+        );
+        d.y = mix(d.y, clamp(pointer.y, plan.phone ? -0.1 : -0.95, 0.95), steer);
+      }
+      // 屏幕上的灯换算到雕塑自己的坐标里，离人近一点，正面才照得亮。
+      const lx = (d.x - place.x) / place.r,
+        ly = (d.y - place.y) / place.r,
+        lz = 1.9;
+      const cy = Math.cos(az),
+        sy = Math.sin(az),
+        cx = Math.cos(el),
+        sx = Math.sin(el);
+      (f.uLamp.value as Vector3).set(
+        lx * cy - ly * sx * sy + lz * sy * cx,
+        ly * cx + lz * sx,
+        -lx * sy - ly * sx * cy + lz * cy * cx,
+      );
     }
 
-    const showType = smooth(1.96, 2.24, q) * (1 - smooth(3.06, 3.3, q));
-    sheetEl.style.visibility = showType > 0.001 ? 'visible' : 'hidden';
-    if (showType > 0.001) busy = typeset(d, showType, dt, still) || busy;
-    else typed = false;
-
-    /* 光点 */
-    const px = pixelsAt(q),
-      index = playing(q).index;
-    const end = finaleAt(q, aspect, plan, q > WORKS_END ? spot(period) : dot);
-    const mine = smooth(6.4, 6.62, q) * (1 - smooth(7.1, 7.28, q));
-    // 没动过手的时候，光点自己走到一个偏冷的位置，让人看见它能做什么。
-    const goalX = tint.mine ? tint.gx : -0.46,
-      goalY = tint.mine ? tint.gy : -0.16;
-    tint.x += (goalX - tint.x) * go(90);
-    tint.y += (goalY - tint.y) * go(90);
-    if (Math.abs(goalX - tint.x) + Math.abs(goalY - tint.y) > 0.002) busy = true;
-    const now_: Tint = { x: tint.x * mine, y: tint.y * mine };
-    const bead = beadAt(q, d, now_, plan);
     const o = u(s.orb);
-    const whole = q < 3.34,
-      landing = px.to === WORKS + 2 ? smooth(0.86, 1, px.t) : 0;
-    s.orb.visible = q > 0.0015 && (whole || bead.on || landing > 0);
+    const whole = q < WALL.flood,
+      landing = px.to === LATER + 2 ? smooth(0.86, 1, px.t) : 0;
+    s.orb.visible = q > 0.0015 && (whole || landing > 0);
     if (s.orb.visible) {
-      const at = whole ? d : bead.on ? bead : end;
+      const at = whole ? d : end;
       setDisc(s.orb, at);
       const crisp = whole ? smooth(0.1, 0.62, q) : 1;
       o.uCrisp.value = crisp;
-      o.uReach.value = whole ? mix(1.3, 2.6, crisp) : at.r < 0.1 ? 5 : 1.6;
-      o.uHalo.value = whole ? 1 - smooth(1.9, 2.3, q) * 0.55 : at.r < 0.1 ? 0.7 : 0.45;
-      o.uPower.value = landing > 0 && !bead.on ? landing : 1;
+      o.uReach.value = whole ? mix(1.3, at.r < 0.1 ? 5 : 2.6, crisp) : at.r < 0.1 ? 5 : 1.6;
+      o.uHalo.value = whole ? 1 - smooth(4.06, WALL.flood - 0.02, q) : 0.7;
+      o.uPower.value = landing > 0 ? landing : 1;
       s.orb.renderOrder = landing > 0 ? 80 : 3;
     }
     glow.style.visibility = s.orb.visible || q > 0.5 ? 'hidden' : 'visible';
 
-    /* 镜头 */
-    s.lens.visible = q > 3.28 && q < 5.0;
-    let open = irisAt(q);
-    if (iris.by !== null) {
-      iris.hold = 1;
-      iris.last += (iris.by - iris.last) * go(110);
-      if (Math.abs(iris.by - iris.last) > 0.002) busy = true;
-    } else if (iris.hold > 0) {
-      iris.hold = still ? 0 : Math.max(0, iris.hold - dt / 420);
-      busy = true;
-    } else iris.last = open;
-    const inLens = smooth(3.92, 4.08, q) * (1 - smooth(4.5, 4.66, q));
-    open = mix(open, iris.last, smooth(0, 1, iris.hold) * inLens);
-    if (s.lens.visible) {
-      const f = u(s.lens);
-      setDisc(s.lens, d);
-      focus.now += (focus.goal - focus.now) * go(190);
-      if (Math.abs(focus.goal - focus.now) > 0.002) busy = true;
-      f.uOpen.value = open;
-      f.uWhite.value = q < 3.66 ? 1 : 0;
-      f.uFocus.value = focus.now;
-      f.uBlur.value =
-        Math.pow(clamp(open), 1.3) * smooth(3.7, 4.0, q) * (1 - smooth(4.44, 4.68, q));
-      f.uReady.value = ready.lens;
-      f.uFade.value = lit.reel ? 1 - smooth(4.8, 4.96, q) : 1;
-      f.uRim.value = smooth(3.4, 3.7, q) * (1 - smooth(4.6, 4.76, q));
-    }
-    // 光圈刻度贴着镜头转。
-    const ringOn = smooth(3.8, 4.0, q) * (1 - smooth(4.5, 4.7, q));
-    scale.style.visibility = ringOn > 0.001 ? 'visible' : 'hidden';
-    if (ringOn > 0.001) {
-      const c = toPixel(d.x, d.y);
-      scale.style.opacity = ringOn.toFixed(3);
-      scale.style.setProperty('--size', (d.r * h).toFixed(1) + 'px');
-      scale.style.translate = `${c.x.toFixed(1)}px ${c.y.toFixed(1)}px`;
-      scale.style.setProperty('--turn', ((clamp(open) - 1) * -150).toFixed(2) + 'deg');
-    }
-
-    /* 片盘与调色 */
-    s.wheel.visible = q > 4.72 && q < 7.78;
-    if (s.wheel.visible) {
-      const f = u(s.wheel);
-      if (!wheel.grab) {
-        if (Math.abs(wheel.speed) > 0.0006) {
-          wheel.spin += wheel.speed * dt;
-          wheel.speed *= Math.exp(-dt / 420);
-          busy = true;
-        } else {
-          // 停稳后落在整格上。
-          wheel.speed = 0;
-          const to = Math.round(wheel.spin);
-          if (Math.abs(to - wheel.spin) > 0.002) {
-            wheel.spin += (to - wheel.spin) * go(90);
-            busy = true;
-          } else wheel.spin = to;
-        }
-      }
-      // 多转的整圈对画面没有影响，去掉后离章时才不会倒着飞转。
-      if (!wheel.grab) wheel.spin -= Math.round(wheel.spin / FRAMES) * FRAMES;
-      const at = reelAt(q) + wheel.spin * (1 - ease(5.86, 6.08, q));
-      setDisc(s.wheel, d);
-      f.uTurn.value = at;
-      f.uFrame.value = Math.round(at);
-      f.uSpeed.value = still ? 0 : clamp(Math.abs(wheel.speed) * 40);
-      f.uRing.value = ease(4.8, 5.06, q) * (1 - ease(6.1, 6.34, q));
-      f.uUnroll.value = ease(4.82, 5.2, q) * 1.004;
-      f.uBarsOn.value = ease(6.26, 6.52, q) * (1 - ease(7.16, 7.4, q));
-      f.uFade.value = smooth(4.78, 4.94, q);
-      f.uReady.value = ready.reel;
-      (f.uTint.value as Vector2).set(now_.x, now_.y);
-      const key = `${now_.x.toFixed(2)},${now_.y.toFixed(2)}`;
-      if (swatch && q > 6.2 && key !== tint.drawn) {
-        tint.drawn = key;
-        spectrum(swatch, now_, s.bars.image.data as unknown as Float32Array<ArrayBuffer>);
-        s.bars.needsUpdate = true;
-      }
-      const shown = ((Math.round(at) % FRAMES) + FRAMES) % FRAMES;
-      if (shown !== frameIndex) {
-        frameIndex = shown;
-        rail.onFrame(shown);
-      }
-    }
+    /* 脾气 */
+    s.matter.visible = q >= WALL.to && q < DREAM.from + 0.06;
+    if (s.matter.visible) busy = feel(s.matter, d, q, dt, still) || busy;
 
     /* 联想 */
     const total = CARDS.length + 1;
@@ -632,19 +535,19 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     const seat = deckAt + 0.5;
     const k0 = Math.floor(seat),
       step = seat - k0;
-    const dreaming = q > DREAM.from - 0.24 && q < 10.34;
-    const isPlate = (k: number) => k >= total - 1;
+    const dreaming = q > DREAM.from - 0.24 && q < BREAK.from + 0.06;
+    const isBlank = (k: number) => k >= total - 1;
     const real = (k: number) => (((k + looped) % CARDS.length) + CARDS.length) % CARDS.length;
-    if (q > 5.6 && q < 10.4) stockCards(real(Math.min(k0, CARDS.length - 1)));
+    if (q > 6.2 && q < BREAK.from) stockCards(real(Math.min(k0, CARDS.length - 1)));
     s.deck.forEach((mesh) => (mesh.visible = false));
     if (dreaming) {
-      const others = 1 - smooth(DREAM.to + 0.01, DREAM.plate + 0.06, q);
+      const others = 1 - smooth(DREAM.to + 0.01, DREAM.blank + 0.06, q);
       for (let j = 0; j < DECK; j++) {
         const k = Math.min(k0, total - 1) - j;
         if (k < 0) break;
         const mesh = s.deck[k % DECK],
           f = u(mesh);
-        const map = isPlate(k) ? plateMap : cards[real(k)].map;
+        const map = isBlank(k) ? blankMap : cards[real(k)].map;
         if (!map) continue;
         const grow = j
           ? 1
@@ -656,28 +559,27 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
         mesh.renderOrder = 20 + k;
         setDisc(mesh, d);
         f.uMap.value = map;
-        const half = isPlate(k) ? ([1, 1] as const) : HALF[CARDS[real(k)].shape];
+        const half = isBlank(k) ? ([1, 1] as const) : HALF[CARDS[real(k)].shape];
         (f.uHalf.value as Vector2).set(half[0], half[1]);
-        f.uAngle.value = isPlate(k) ? 0 : Math.sin((real(k) + 1) * 12.9) * 0.05 + (1 - grow) * 0.05;
+        f.uAngle.value = isBlank(k) ? 0 : Math.sin((real(k) + 1) * 12.9) * 0.05 + (1 - grow) * 0.05;
         f.uGrow.value = still ? 1 : grow;
-        f.uRound.value = isPlate(k) ? 1 : 0;
+        f.uRound.value = isBlank(k) ? 1 : 0;
         f.uDim.value = Math.pow(0.62, j ? j - 1 + ease(0, 0.46, step) : 0);
         const tail = j === DECK - 1 ? 1 - ease(0, 0.46, step) : 1;
-        f.uFade.value = isPlate(k)
-          ? smooth(0, 0.3, step) * (1 - smooth(10.21, 10.27, q))
+        f.uFade.value = isBlank(k)
+          ? smooth(0, 0.3, step) * (1 - smooth(BREAK.from, BREAK.from + 0.05, q))
           : k === 0 && j === 0
             ? smooth(DREAM.from - 0.22, DREAM.from - 0.1, q)
             : others * tail;
       }
     }
-    const word = isPlate(k0) ? CARDS.length : real(Math.max(0, k0));
+    const word = isBlank(k0) ? CARDS.length : real(Math.max(0, k0));
     if (word !== cardIndex) {
       cardIndex = word;
       rail.onCard(word);
     }
 
-    /* 像素与作品 */
-    if (q > 9.4 && q < WORKS_END + 0.6) stockWorks(Math.max(0, Math.min(WORKS - 1, px.to - 2)));
+    /* 像素 */
     globe.yaw += (globe.gy - globe.yaw) * go(130);
     globe.pitch += (globe.gp - globe.pitch) * go(130);
     if (Math.abs(globe.gy - globe.yaw) + Math.abs(globe.gp - globe.pitch) > 0.002) busy = true;
@@ -686,53 +588,62 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       const c = clouds[n]!;
       if (n === 0)
         return (
-          place.set(plan.plate.x, plan.plate.y, plan.plate.r, 0.4999),
-          (plan.plate.r * 2.05) / Math.sqrt(count)
+          place.set(plan.blank.x, plan.blank.y, plan.blank.r, 1),
+          (plan.blank.r * 2.6) / Math.sqrt(count)
         );
       if (n === 1)
         return (
-          place.set(plan.ball.x, plan.ball.y, plan.ball.r, 1),
-          (plan.ball.r * 2.5) / Math.sqrt(count)
+          place.set(plan.ball.x, plan.ball.y, plan.ball.r, 9),
+          (plan.ball.r * 3.3) / Math.sqrt(count)
         );
-      if (n === WORKS + 2)
+      if (n === LATER + 2)
         return (
-          place.set(end.x, end.y, end.r, 0.4999),
+          place.set(end.x, end.y, end.r, 1),
           Math.max(0.004, (end.r * 2.6) / Math.sqrt(count))
         );
       const r = printAt(n - 2, aspect, plan);
-      return (place.set(r.x, r.y, r.h, c.aspect / 2), (r.w * 2.08) / c.grid);
+      return (place.set(r.x, r.y, r.h, c.aspect), (r.w * 2.08) / c.grid);
     };
-    const swarm = q > 10.19 && q < WORKS_END + 0.6 && !!clouds[px.from] && !!clouds[px.to];
+    const swarm =
+      q > BREAK.from - 0.02 && q < LATER_END + 0.6 && !!clouds[px.from] && !!clouds[px.to];
     // 拨开的像素在指针停下后自己合上，不挡着看画面。
     pointer.stir *= Math.exp(-dt / 520);
     if (swarm && pointer.stir > 0.01) busy = true;
     else pointer.stir = 0;
     const mouse = pointer.on * pointer.stir * (pointer.touch ? 0 : 1);
     const settled = px.from === px.to || t <= 0 || t >= 1;
-    const brushing = settled && px.to >= 2 && px.to < WORKS + 2 ? mouse : 0;
+    // 按住画面就炸开，松手拼回去。
+    const holding = settled && scene === 'later' && (blast.id >= 0 || now < blast.until);
+    blast.wide += ((holding ? 1 : 0) - blast.wide) * go(holding ? 240 : 330);
+    if (Math.abs((holding ? 1 : 0) - blast.wide) > 0.003 || now < blast.until) busy = true;
+    else blast.wide = holding ? 1 : 0;
+    const brushing = settled && px.to >= 2 && px.to < LATER + 2 ? mouse : 0;
     s.cloud.visible =
-      swarm && (!settled || px.to === 1 || px.from === 1 || brushing > 0.01) && landing < 1;
-    const ptr: [number, number, number] = [pointer.x * aspect, pointer.y, mouse];
+      swarm &&
+      (!settled || px.to === 1 || px.from === 1 || brushing > 0.01 || blast.wide > 0) &&
+      landing < 1;
+    const ptr: [number, number, number] =
+      blast.wide > 0.02 ? [blast.x, blast.y, mouse] : [pointer.x * aspect, pointer.y, mouse];
     if (s.cloud.visible) {
       const f = u(s.cloud);
       s.cast(clouds[px.from]!, clouds[px.to]!);
+      f.uWide.value = blast.wide;
       f.uT.value = px.from === px.to ? 1 : t;
       f.uSizeFrom.value = placed(px.from, f.uPlaceFrom.value as Vector4);
       f.uSizeTo.value = placed(px.to, f.uPlaceTo.value as Vector4);
       f.uScreen.value = ((h * ratio) / 2) * EYE;
-      const yaw = globe.yaw + (q - 11) * 1.5;
+      const yaw = globe.yaw + (q - 11.7) * 1.5;
       m4.makeRotationX(0.2 + globe.pitch).multiply(m5.makeRotationY(yaw));
       (f.uSpinFrom.value as Matrix3).copy(px.from === 1 ? spinA.setFromMatrix4(m4) : identity);
       (f.uSpinTo.value as Matrix3).copy(px.to === 1 ? spinB.setFromMatrix4(m4) : identity);
       (f.uPointer.value as Vector3).set(...ptr);
       f.uBrush.value = px.to === 1 && t >= 1 ? 0.8 : settled ? 1 : 0.7;
-      f.uFlat.value = px.to === WORKS + 2 ? 0.45 : 1;
+      f.uFlat.value = px.to === LATER + 2 ? 0.45 : 1;
       f.uFade.value = 1 - landing;
     }
     s.prints.forEach((mesh, i) => {
       const n = i ? px.to : px.from;
-      const sheetOn =
-        n >= 2 && n < WORKS + 2 && covers[n - 2] && q > 11.7 && (i || px.from !== px.to);
+      const sheetOn = n >= 2 && n < LATER + 2 && covers[n - 2] && (i || px.from !== px.to);
       const fade = !sheetOn
         ? 0
         : px.from === px.to
@@ -748,40 +659,103 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       (f.uRect.value as Vector4).set(r.x, r.y, r.w, r.h);
       f.uFade.value = fade;
       f.uBrush.value = swarm ? 1 : 0;
+      f.uWide.value = blast.wide;
       (f.uPointer.value as Vector3).set(...ptr);
     });
-    const { local } = playing(q);
-    const beside =
-      q > WORKS_AT && q < WORKS_END
-        ? smooth(0.2, 0.36, local) * (1 - smooth(0.76, 0.86, local))
-        : 0;
-    const places = sidesAt(index, still ? 0.4 : local, aspect, plan);
-    s.sides.forEach((mesh, i) => {
-      const maps = details[index].maps,
-        a = places[i];
-      mesh.visible = beside > 0.002 && !!maps[i];
-      if (!mesh.visible) return;
-      const f = u(mesh);
-      f.uMap.value = maps[i];
-      (f.uRect.value as Vector4).set(
-        a.x + (still ? 0 : pointer.x * pointer.on * a.z * 0.06),
-        a.y - (1 - beside) * 0.12,
-        a.h * COVER,
-        a.h,
-      );
-      f.uZ.value = a.z;
-      f.uDim.value = a.z < 0 ? 0.5 : 0.94;
-      f.uFade.value = beside;
-      mesh.renderOrder = a.z > 0 ? 74 : 50;
-    });
-
     s.render();
     return {
       busy,
-      light: lampAt(q, aspect, plan, d, Math.max(0, Math.min(WORKS - 1, px.to - 2)), end),
-      open,
+      light: lampAt(
+        q,
+        aspect,
+        plan,
+        d,
+        Math.max(0, Math.min(LATER - 1, (px.t < 0.5 ? px.from : px.to) - 2)),
+        end,
+      ),
       disc: d,
     };
+  }
+
+  /** 手碰到不同的材质，各有各的反应。返回是否还在动。 */
+  function feel(mesh: Quad, d: Disc, q: number, dt: number, still: boolean) {
+    const f = u(mesh),
+      kind = matterAt(q),
+      near = Math.round(kind),
+      t = touchy;
+    setDisc(mesh, d);
+    f.uKind.value = kind;
+    f.uBorn.value = still ? 1 : smooth(WALL.to + 0.02, WALL.to + 0.3, q);
+    f.uFade.value = 1 - smooth(DREAM.from - 0.1, DREAM.from + 0.02, q);
+    const c = { x: (pointer.x * aspect - d.x) / d.r, y: (pointer.y - d.y) / d.r },
+      far = Math.hypot(c.x, c.y),
+      k = far > 0.97 ? 0.97 / far : 1,
+      n = { x: c.x * k, y: c.y * k, z: 0 };
+    n.z = Math.sqrt(Math.max(0, 1 - n.x * n.x - n.y * n.y));
+    const on = pointer.on * (1 - smooth(1.05, 1.5, far)),
+      ease_ = still ? 1 : 1 - Math.exp(-dt / 120);
+    let busy = Math.abs(on - t.hand.w) > 0.003;
+    t.hand.x += (n.x - t.hand.x) * ease_;
+    t.hand.y += (n.y - t.hand.y) * ease_;
+    t.hand.z += (n.z - t.hand.z) * ease_;
+    t.hand.w += (on - t.hand.w) * ease_;
+    (f.uHand.value as Vector4).set(t.hand.x, t.hand.y, t.hand.z, t.hand.w);
+    // 滚动也算碰了一下。
+    t.energy = Math.min(0.05, t.energy + Math.min(0.02, Math.abs(q - t.q) * 0.12));
+    t.q = q;
+    if (still) t.energy = 0;
+    t.flow += (dt / 1000) * 5.4 * clamp(t.energy * 60);
+    t.energy *= Math.exp(-dt / 620);
+    if (t.energy > 0.0012) busy = true;
+    else t.energy = 0;
+    f.uWave.value = t.energy;
+    f.uFlow.value = q * 1.6 + t.flow;
+    const pool = near < 2 ? t.jelly : t.clay;
+    for (const dent of pool) {
+      if (pool === t.clay) {
+        dent.w += (dent.goal - dent.w) * ease_;
+        if (Math.abs(dent.goal - dent.w) > 0.002) busy = true;
+        continue;
+      }
+      // 果冻是一根欠阻尼的弹簧，分小步算才稳。
+      if (still) dent.w = dent.v = 0;
+      else
+        for (let left = dt / 1000; left > 0; left -= 0.008) {
+          const step = Math.min(left, 0.008);
+          dent.v += ((dent.goal - dent.w) * 330 - dent.v * 3.1) * step;
+          dent.w += dent.v * step;
+        }
+      if (Math.abs(dent.w - dent.goal) + Math.abs(dent.v) * 0.03 > 0.002) busy = true;
+      else dent.w = dent.goal;
+    }
+    (f.uDent.value as Vector4[]).forEach((v, i) => {
+      const dent = pool[i];
+      if (dent) v.set(...dent.n, dent.w);
+      else v.set(0, 0, 1, 0);
+    });
+    if (near !== matterIndex) rail.onMatter((matterIndex = near));
+    return busy;
+  }
+  /** 按下去：果冻弹回来，陶土留个坑。 */
+  function poke(first: boolean) {
+    const c = within(),
+      far = Math.hypot(c.x, c.y);
+    if (far > 1.02) return;
+    const k = far > 0.94 ? 0.94 / far : 1,
+      n: Dent['n'] = [c.x * k, c.y * k, 0];
+    n[2] = Math.sqrt(1 - n[0] * n[0] - n[1] * n[1]);
+    const kind = Math.round(matterAt(p));
+    const pool = kind === 0 ? touchy.jelly : kind === 3 ? touchy.clay : null;
+    if (kind < 3) touchy.energy = Math.min(0.05, touchy.energy + 0.02);
+    if (!pool) return;
+    const last = pool.at(-1);
+    if (!first && last) {
+      const apart = Math.hypot(n[0] - last.n[0], n[1] - last.n[1], n[2] - last.n[2]);
+      if (kind === 0) last.n = n;
+      if (kind === 0 || apart < 0.2) return;
+    }
+    pool.push({ n, w: 0, v: 0, goal: kind === 0 ? 0.3 : first ? 0.22 : 0.14 });
+    if (pool.length > DENTS) pool.shift();
   }
 
   function letters(light: Disc) {
@@ -806,7 +780,7 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     }
   }
 
-  let shape: { disc: Disc; open: number } = { disc: { x: 0, y: 0, r: 1 }, open: 1 };
+  let shape: { disc: Disc } = { disc: { x: 0, y: 0, r: 1 } };
   function paint(now: number, instant = false) {
     if (!measured) measure();
     const still = settings.current.reduced;
@@ -858,7 +832,6 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
         beat.el.inert = !on;
         beat.el.setAttribute('aria-hidden', String(!on));
       }
-      if (scene !== 'lens') iris.by = null;
       drop();
       win.dispatchEvent(new Event('story-scene'));
     }
@@ -878,55 +851,34 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
         el.style.setProperty('--w', k.toFixed(4));
       }
     }
-    // 作品的文字和像素同步换：散开时淡出，拼好时淡入。
+    // 文字和像素同步换：散开时淡出，拼好时淡入。
     const px = pixelsAt(q),
       half = px.t < 0.5 ? px.from : px.to;
-    const shown = clamp(half - 2, 0, WORKS - 1);
-    if (shown !== workIndex) {
-      workIndex = shown;
-      rail.onWork(shown);
-      works.dataset.index = String(shown);
-    }
+    const shown = clamp(half - 2, 0, LATER - 1);
+    if (shown !== laterIndex) rail.onLater((laterIndex = shown));
     const swap =
       px.from === px.to || still
         ? 1
         : px.t < 0.5
           ? 1 - smooth(0.04, 0.32, px.t)
           : smooth(0.62, 0.92, px.t);
-    works.style.setProperty('--swap', swap.toFixed(4));
+    future.style.setProperty('--swap', swap.toFixed(4));
 
-    let busy = false;
+    let busy = show.paint(q, dt, still, pointer);
     if (stage) {
       canvas.style.visibility = p > 0.0015 && !gone ? 'visible' : 'hidden';
       if (p > 0.0015) {
         const out = draw(q, dt, now);
-        busy = out.busy;
+        busy = out.busy || busy;
         shape = out;
         letters(out.light);
-        const f = Math.round(clamp(out.open) * 100) / 100;
-        if (scene === 'lens' && f !== irisShown) {
-          irisShown = f;
-          // 手在滑杆上时，滑杆自己说了算，画面跟过去就行。
-          if (iris.by === null) rail.onIris(f);
-        }
       } else glow.style.visibility = 'visible';
     } else {
       glow.style.opacity = p > 0.0015 ? (1 - smooth(0.05, 0.4, p)).toFixed(3) : '';
-      const on = smooth(1.96, 2.24, q) * (1 - smooth(3.06, 3.3, q));
-      sheetEl.style.visibility = on > 0.001 ? 'visible' : 'hidden';
-      if (on > 0.001) busy = typeset(discAt(q, aspect, plan, spot(stop)), on, dt, still);
       const card = Math.round(dreamAt(q, CARDS.length + 1));
       if (scene === 'dream' && card !== cardIndex) rail.onCard((cardIndex = card));
-      const cell = Math.round(reelAt(q));
-      if (scene === 'cut' && cell !== frameIndex) rail.onFrame((frameIndex = cell));
-    }
-    if (scene === 'pieces') {
-      const r = printAt(shown, aspect, plan),
-        a = toPixel(r.x - r.w, r.y + r.h),
-        b = toPixel(r.x + r.w, r.y - r.h);
-      hit.style.transform = `translate3d(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px,0)`;
-      hit.style.width = (b.x - a.x).toFixed(1) + 'px';
-      hit.style.height = (b.y - a.y).toFixed(1) + 'px';
+      const kind = Math.round(matterAt(q));
+      if (scene === 'matter' && kind !== matterIndex) rail.onMatter((matterIndex = kind));
     }
     const settling = !still && Math.abs(p - (previewing ?? actual())) > 0.0001;
     if (auto || busy || moving || settling || !measured) demand();
@@ -971,15 +923,16 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     progress: p / END,
     scroll: clamp(scrollY / span),
     running: !!raf,
-    frame: frameIndex,
     card: cardIndex,
-    work: workIndex,
-    iris: irisShown,
-    focus: focus.goal,
-    tint: [tint.gx, tint.gy, tint.mine],
+    later: laterIndex,
+    matter: matterIndex,
+    pair: sculpt.pair,
+    yaw: sculpt.gy,
+    dents: touchy.clay.length,
+    poster: show.state(),
     globe: [globe.gy, globe.gp],
+    wide: blast.wide,
     disc: shape.disc,
-    size: em,
     ready: { ...lit, cards: cards.filter((c) => c.state === 'ready').length },
   });
   win.__STORY__ = {
@@ -989,24 +942,39 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
   };
   Object.assign(rail, {
     to,
-    iris: (value: number | null) => {
-      iris.by = value;
+    spell: (pair: string[]) => {
+      const next = pair.length === 1 ? [pair[0], pair[0]] : pair;
+      if (!next.length || !stage || next.join() === sculpt.pair.join()) return;
+      sculpt.pair = next;
+      // 字体还没到时先记下，begin() 会刻最新的这一对。
+      if (!lit.form) return;
+      sculpt.next?.dispose();
+      sculpt.next = model(next);
+      sculpt.morph = 0;
       demand();
     },
-    frame: (value: number) => {
-      wheel.speed = 0;
-      wheel.spin = value - Math.round(reelAt(p));
+    turn: (side: number) => {
+      sculpt.at = p;
+      sculpt.gy = ((side - turnAt(drawn())) * Math.PI) / 2;
+      sculpt.gp = 0;
       demand();
     },
-    tint: (x: number, y: number) => {
-      tint.mine = true;
-      tint.gx = x;
-      tint.gy = y;
+    reprint: () => {
+      show.reprint();
       demand();
     },
-    rect: () => {
-      if (scene !== 'pieces') return null;
-      return hit.getBoundingClientRect();
+    pick: (id?: number) => {
+      show.pick(id, drawn());
+      demand();
+    },
+    save: show.save,
+    matter: (kind: number) => to(MATTER_STOPS[kind]),
+    burst: () => {
+      const r = printAt(Math.max(0, laterIndex), aspect, plan);
+      blast.x = r.x;
+      blast.y = r.y;
+      blast.until = performance.now() + 900;
+      demand();
     },
     collect: () => {
       beats = collect();
@@ -1030,9 +998,8 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
 
   /* ---------- 手势 ---------- */
   function drop() {
-    if (wheel.grab && performance.now() - wheel.grab.at > 80) wheel.speed = 0;
-    wheel.grab = globe.grab = null;
-    tint.grab = spree.id = -1;
+    sculpt.grab = touchy.grab = spree.id = globe.grab = blast.id = -1;
+    for (const dent of touchy.jelly) dent.goal = 0;
     delete gate.dataset.grab;
   }
   /** 指针相对主圆的位置，圆周为 1。 */
@@ -1040,6 +1007,10 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     x: (pointer.nx * aspect - shape.disc.x) / shape.disc.r,
     y: (pointer.ny - shape.disc.y) / shape.disc.r,
   });
+  const inPrint = () => {
+    const r = printAt(Math.max(0, laterIndex), aspect, plan);
+    return Math.abs(pointer.nx * aspect - r.x) < r.w && Math.abs(pointer.ny - r.y) < r.h;
+  };
   const point = (e: PointerEvent) => {
     const px = pointer.nx,
       py = pointer.ny;
@@ -1054,38 +1025,28 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     pointer.stir = Math.min(1, pointer.stir + 0.34);
     // 右键菜单可能吞掉松手事件，鼠标没有按键时就放开。
     if (!pointer.touch && !e.buttons && gate.dataset.grab) drop();
-    const c = within();
-    if (scene === 'lens' && !pointer.touch && Math.hypot(c.x, c.y) < 1) aim(c);
-    if (wheel.grab?.id === e.pointerId) {
-      const angle = Math.atan2(c.x, c.y);
-      let turn = angle - wheel.grab.angle;
-      if (turn > Math.PI) turn -= TAU;
-      if (turn < -Math.PI) turn += TAU;
-      const moved = (-turn / TAU) * FRAMES,
-        now = performance.now();
-      wheel.spin += moved;
-      wheel.speed = mix(
-        wheel.speed,
-        clamp(moved / Math.max(8, now - wheel.grab.at), -0.09, 0.09),
-        0.5,
-      );
-      wheel.grab.angle = angle;
-      wheel.grab.at = now;
+    if (sculpt.grab === e.pointerId) {
+      sculpt.at = p;
+      sculpt.gy -= (pointer.nx - px) * aspect * 2.1;
+      if (!pointer.touch) sculpt.gp = clamp(sculpt.gp - (pointer.ny - py) * 1.1, -0.5, 0.7);
     }
-    if (tint.grab === e.pointerId) push(c);
-    if (globe.grab?.id === e.pointerId) {
+    if (scene === 'matter') {
+      if (touchy.grab === e.pointerId) poke(false);
+      else if (Math.hypot(within().x, within().y) < 1)
+        touchy.energy = Math.min(
+          0.03,
+          touchy.energy + Math.hypot(pointer.nx - px, pointer.ny - py) * 0.03,
+        );
+    }
+    if (blast.id === e.pointerId) {
+      blast.x = pointer.nx * aspect;
+      blast.y = pointer.ny;
+    }
+    if (globe.grab === e.pointerId) {
       globe.gy += (pointer.nx - px) * aspect * 1.5;
       if (!pointer.touch) globe.gp = clamp(globe.gp - (pointer.ny - py) * 1.2, -1, 1);
     }
     if (p > 0.01) demand();
-  };
-  const aim = (c: { x: number; y: number }) => {
-    focus.goal = depthAt(c.x * 0.485 + 0.5, 0.5 - c.y * 0.485);
-  };
-  const push = (c: { x: number; y: number }) => {
-    const k = Math.min(1, 0.94 / Math.max(0.001, Math.hypot(c.x, c.y)));
-    rail.tint(c.x * k, c.y * k);
-    rail.onTint();
   };
   const leave = () => {
     pointer.goal = 0;
@@ -1100,24 +1061,37 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
       if ((e.target as Element).closest('button, a, input, label')) return;
       const c = within(),
         d = Math.hypot(c.x, c.y);
-      if (scene === 'lens' && d < 1) aim(c);
-      else if (scene === 'cut' && d < 1.8)
-        wheel.grab = { id: e.pointerId, angle: Math.atan2(c.x, c.y), at: performance.now() };
-      else if (scene === 'grade' && d < 1.12) {
-        tint.grab = e.pointerId;
-        push(c);
+      if (scene === 'form') sculpt.grab = e.pointerId;
+      else if (scene === 'matter' && d < 1.1) {
+        touchy.grab = e.pointerId;
+        poke(true);
       } else if (scene === 'dream' && p < DREAM.to - 0.05 && d < 2.2) {
         spree.id = e.pointerId;
         spree.beat = 0;
-      } else if (scene === 'color') globe.grab = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      else return;
-      if (scene !== 'lens') gate.dataset.grab = 'true';
+      } else if (scene === 'light') globe.grab = e.pointerId;
+      else if (scene === 'later' && inPrint()) {
+        blast.id = e.pointerId;
+        blast.x = pointer.nx * aspect;
+        blast.y = pointer.ny;
+        blast.until = performance.now() + 420;
+      } else return;
+      gate.dataset.grab = 'true';
       demand();
     },
     { signal, passive: true },
   );
+  // 点海报：点一张就放大，点别处放回去。
+  gate.addEventListener(
+    'click',
+    (e) => {
+      if (scene !== 'poster' || (e.target as Element).closest('button, a, input, label')) return;
+      show.click(e.clientX, e.clientY, drawn());
+      demand();
+    },
+    { signal },
+  );
   const release = (e: PointerEvent) => {
-    if ([wheel.grab?.id, globe.grab?.id, tint.grab, spree.id].includes(e.pointerId)) drop();
+    if ([sculpt.grab, touchy.grab, spree.id, globe.grab, blast.id].includes(e.pointerId)) drop();
     if (e.pointerType !== 'mouse') leave();
     demand();
   };
@@ -1216,12 +1190,7 @@ export function drive(host: HTMLElement, rail: Rail, settings: Settings) {
     clearTimeout(refill);
     sizes.disconnect();
     control.abort();
-    for (const map of [
-      plateMap,
-      ...covers,
-      ...cards.map((c) => c.map),
-      ...details.flatMap((v) => v.maps),
-    ])
+    for (const map of [blankMap, sculpt.next, ...covers, ...cards.map((c) => c.map)])
       map?.dispose();
     stage?.destroy();
     delete win.__STORY__;

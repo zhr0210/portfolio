@@ -62,25 +62,6 @@ export function sheet(data: Uint8ClampedArray, cols: number, rows: number): Clou
   return ranked(place, color, cols / rows, cols);
 }
 
-/** 一张圆形画面。同样的点数按向日葵的排法铺满圆。 */
-export function disc(data: Uint8ClampedArray, side: number, count: number): Cloud {
-  const place = new Float32Array(count * 3),
-    color = new Uint8Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    const r = Math.sqrt((i + 0.5) / count),
-      a = i * 2.399963229728653;
-    const x = Math.cos(a) * r,
-      y = Math.sin(a) * r;
-    place[i * 3] = x;
-    place[i * 3 + 1] = y;
-    const u = Math.min(side - 1, Math.floor((x * 0.5 + 0.5) * side)),
-      v = Math.min(side - 1, Math.floor((0.5 - y * 0.5) * side)),
-      at = (v * side + u) * 4;
-    for (let k = 0; k < 3; k++) color[i * 3 + k] = data[at + k];
-  }
-  return ranked(place, color, 1, 0);
-}
-
 /**
  * 色球：把几张画面的颜色混在一起铺满一个球。
  * 明度的名次定纬度，同一纬度里色相的名次定经度，饱和度越高越靠外。
