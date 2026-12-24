@@ -158,7 +158,7 @@ body:not([data-intro-active='true'])
 }
 .moons {
   display: grid;
-  grid-template-columns: repeat(7, 44px);
+  grid-template-columns: repeat(6, 44px);
   height: 44px;
   cursor: ew-resize;
   touch-action: none;

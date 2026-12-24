@@ -3,7 +3,7 @@ import Nav from './components/Nav';
 import Opening from './components/Opening.jsx';
 import Hero from './components/Hero.jsx';
 import Panorama from './components/Panorama.jsx';
-import Story from './features/orb/Story';
+import Story from './features/round/Story';
 import WorkReader from './features/reader/WorkReader';
 import { SpaceDock } from './components/SpaceDock';
 import { ContactDialog, ResumeDialog } from './components/Dialogs';

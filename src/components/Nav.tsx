@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CHAPTERS } from '../hooks/useSequence.js';
-import { moonAt, moons } from '../features/orb/rail';
+import { moonAt, moons } from '../features/round/rail';
 import { navigateScene } from '../lib/ui.js';
 import Icon from './Icon.jsx';
 
@@ -54,7 +54,7 @@ export default function Nav({
   );
 }
 
-/** 七颗月亮对应七章，读到哪一章，那一颗就由亏转满。可点、可拖动，也可用方向键。 */
+/** 一个圆点对应一章，读到哪一章，那一个就由亏转满。可点、可拖动，也可用方向键。 */
 function Moons({ active }: { active: string }) {
   const track = useRef<HTMLDivElement>(null);
   const index = Math.max(
